@@ -13,12 +13,12 @@
 		"test": "tsc -p tsconfig.test.json && node --test \"dist-test/test/**/*.test.js\""
 	},
 	"dependencies": {
-		"@modelcontextprotocol/sdk": "^1.12.1",
+		"@modelcontextprotocol/sdk": "^1.32.2",
 		"dotenv": "^16.4.5",
-		"express": "^4.21.2",
+		"express": "^4.22.3",
 		"rfb2": "^0.2.2",
-		"sharp": "^0.33.5",
-		"ws": "^8.20.0",
+		"sharp": "^0.35.5",
+		"ws": "^8.23.0",
 		"zod": "^3.25.3"
 	},
 	"devDependencies": {
