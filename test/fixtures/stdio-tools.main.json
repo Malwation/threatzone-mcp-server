@@ -142,7 +142,7 @@
 	},
 	{
 		"name": "type_text",
-		"description": "Type a string of text character by character",
+		"description": "Type text character by character on a US keyboard layout. Shifted characters (A-Z and ~!@#$%^&*()_+{}|:\"<>?) are typed with Shift. A newline (\\n or \\r\\n) presses Return and \\t presses Tab. On QEMU live views (Windows sandboxes) only ASCII can be typed: text with other characters returns an error and types nothing.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -169,17 +169,17 @@
 	},
 	{
 		"name": "mouse_click",
-		"description": "Click the mouse at a specific position",
+		"description": "Click the mouse at a specific position. The point must be on the screen (see get_screen_size).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"x": {
 					"type": "number",
-					"description": "X coordinate"
+					"description": "X coordinate, 0 to screen width - 1"
 				},
 				"y": {
 					"type": "number",
-					"description": "Y coordinate"
+					"description": "Y coordinate, 0 to screen height - 1"
 				},
 				"button": {
 					"type": "string",
@@ -206,17 +206,17 @@
 	},
 	{
 		"name": "mouse_move",
-		"description": "Move the mouse cursor to a specific position",
+		"description": "Move the mouse cursor to a specific position on the screen",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"x": {
 					"type": "number",
-					"description": "X coordinate"
+					"description": "X coordinate, 0 to screen width - 1"
 				},
 				"y": {
 					"type": "number",
-					"description": "Y coordinate"
+					"description": "Y coordinate, 0 to screen height - 1"
 				},
 				"session_id": {
 					"type": "string",
@@ -233,7 +233,7 @@
 	},
 	{
 		"name": "mouse_drag",
-		"description": "Drag the mouse from one position to another with button held. Supports bezier curves via controlPoints.",
+		"description": "Drag the mouse from one position to another with button held. Supports bezier curves via controlPoints. Start and end must be on the screen; steps that a control point pulls off the screen stop at the edge.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -298,17 +298,17 @@
 	},
 	{
 		"name": "scroll",
-		"description": "Scroll the mouse wheel at a specific position",
+		"description": "Scroll the mouse wheel at a specific position on the screen",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"x": {
 					"type": "number",
-					"description": "X coordinate"
+					"description": "X coordinate, 0 to screen width - 1"
 				},
 				"y": {
 					"type": "number",
-					"description": "Y coordinate"
+					"description": "Y coordinate, 0 to screen height - 1"
 				},
 				"direction": {
 					"type": "string",
@@ -352,13 +352,13 @@
 	},
 	{
 		"name": "wait_for_screen_change",
-		"description": "Wait until the remote screen content changes or timeout",
+		"description": "Wait until the screen changes after this call starts, or until timeout_ms. The timeout covers the whole call, including the reference frame. Changes made before the call (or while it reads the reference frame, about 1 s on a 1920x1080 VNC screen) are not reported. The result names the changed area; a blinking text cursor counts as a change, so pass `region` to watch one part of the screen.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"timeout_ms": {
 					"type": "number",
-					"description": "Maximum wait time in ms (default: 5000)"
+					"description": "Maximum time of the whole call in ms (default: 5000)"
 				},
 				"region": {
 					"type": "object",

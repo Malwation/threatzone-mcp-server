@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { SessionManager } from '../protocol/session-manager.js';
+import { typeText } from '../protocol/text-input.js';
 
 export interface FileUploadArgs {
 	localBase64: string;
@@ -40,13 +41,7 @@ export async function handleFileUpload(
 		client.sendKey(keysym('super_l'), false);
 		await sleep(500);
 
-		// Type command
-		for (const char of cmd) {
-			const ks = keysym(char);
-			client.sendKey(ks, true);
-			client.sendKey(ks, false);
-			await sleep(8);
-		}
+		await typeText(client, cmd, 8);
 		await sleep(100);
 
 		// Press Enter
@@ -67,12 +62,7 @@ export async function handleFileUpload(
 		client.sendKey(keysym('Control_L'), false);
 		await sleep(1000);
 
-		for (const char of cmd) {
-			const ks = keysym(char);
-			client.sendKey(ks, true);
-			client.sendKey(ks, false);
-			await sleep(8);
-		}
+		await typeText(client, cmd, 8);
 		await sleep(100);
 
 		client.sendKey(keysym('Return'), true);

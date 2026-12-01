@@ -121,13 +121,15 @@ In stdio mode, `session_id` is optional, tools use the last connected session by
 |---|---|
 | `screenshot` | PNG/JPEG capture, optional region cropping and JPEG quality |
 | `get_screen_size` | Current screen dimensions |
-| `wait_for_screen_change` | Block until screen content changes or timeout — useful for waiting on UI updates |
+| `wait_for_screen_change` | Wait until the screen changes or `timeout_ms` ends. The timeout covers the whole call. The result names the changed area |
 
 ### VNC: keyboard & mouse
 
 <important_notes>
 - `send_key` accepts key names (`Return`, `F1`, `a`), hex keysyms (`0xff0d`), and modifiers (`ctrl`, `alt`, `shift`, `super`, `meta`). On macOS sandbox VMs, **Cmd is `super`** — `meta` aliases to it.
-- `type_text` brackets shifted ASCII chars (`[A-Z!$%^&*()_+{}:<>?]`) with `Shift_L`. Five chars (`~ | " @ #`) are not bracketed because they sit on different physical keys between US and UK ANSI layouts; for those, prefer `clipboard_write` + paste.
+- `type_text` assumes a US keyboard layout (Threat.Zone Windows sandboxes use ENG US). It presses `Shift_L` around every shifted character: `A-Z` and `` ~!@#$%^&*()_+{}|:"<>? ``. `\n` (or `\r\n`) presses Return and `\t` presses Tab.
+- Windows sandbox live views come from QEMU's VNC server. QEMU maps keys through a US keymap and drops every other character, so `type_text` accepts only ASCII there: text with other characters returns an error and types nothing.
+- `mouse_click`, `mouse_move`, `scroll` and the `mouse_drag` start and end points must be on the screen (x from 0 to width - 1, y from 0 to height - 1). Other points return an error.
 - `mouse_drag` supports bezier control points for curved paths.
 </important_notes>
 

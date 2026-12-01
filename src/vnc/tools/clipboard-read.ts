@@ -1,4 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { isQemuServer, QEMU_CLIPBOARD_NOTE } from '../protocol/qemu.js';
 import type { SessionManager } from '../protocol/session-manager.js';
 
 export interface ClipboardReadArgs {
@@ -12,8 +13,9 @@ export function handleClipboardRead(
 	const client = sessionManager.getSession(args.session_id);
 	const text = client.getClipboard();
 	if (text === null) {
+		const note = isQemuServer(client) ? ` ${QEMU_CLIPBOARD_NOTE}` : '';
 		return {
-			content: [{ type: 'text', text: 'No clipboard data received from server yet.' }],
+			content: [{ type: 'text', text: `No clipboard data received from server yet.${note}` }],
 		};
 	}
 	return {

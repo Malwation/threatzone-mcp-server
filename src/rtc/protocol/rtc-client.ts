@@ -58,6 +58,7 @@ export interface RtcClientOptions {
 
 export class RtcClient implements RemoteSession {
 	readonly transport: RemoteTransport = 'rtc';
+	readonly serverName = null;
 	readonly config: RtcClientConfig;
 	state: RemoteSessionState = 'disconnected';
 
@@ -365,6 +366,11 @@ export class RtcClient implements RemoteSession {
 		this.ensureConnected();
 		if (!this.videoSink) return Promise.resolve(false);
 		return this.videoSink.waitForFrameChange(timeoutMs);
+	}
+
+	/** RTC pushes frames, so `refresh` has nothing to ask for: the PNG of the latest frame. */
+	capturePixels(region?: Region): Promise<Buffer> {
+		return this.screenshot('png', region);
 	}
 
 	sendKey(keysym: number, down: boolean): void {

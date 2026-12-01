@@ -35,6 +35,8 @@ export interface RemoteSession {
 	readonly config: RemoteSessionConfig;
 	readonly state: RemoteSessionState;
 	readonly screenSize: ScreenSize | null;
+	/** Desktop name from the VNC ServerInit (QEMU: "QEMU (<vm name>)"); null on RTC. */
+	readonly serverName: string | null;
 
 	connect(): Promise<void>;
 	disconnect(): void;
@@ -43,6 +45,11 @@ export interface RemoteSession {
 
 	screenshot(format?: ImageFormat, region?: Region, quality?: number): Promise<Buffer>;
 	waitForRect(timeoutMs: number): Promise<boolean>;
+	/**
+	 * Content of the latest frame, for change detection: raw RGBA on VNC, an encoded image on RTC.
+	 * `refresh` asks the server for a full frame first.
+	 */
+	capturePixels(region?: Region, refresh?: boolean): Promise<Buffer>;
 
 	sendKey(keysym: number, down: boolean): void;
 	sendPointer(x: number, y: number, buttonMask: number): void;

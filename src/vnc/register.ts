@@ -173,7 +173,7 @@ export function registerVncTools(
 	// --- type_text ---
 	server.tool(
 		'type_text',
-		'Type a string of text character by character',
+		'Type text character by character on a US keyboard layout. Shifted characters (A-Z and ~!@#$%^&*()_+{}|:"<>?) are typed with Shift. A newline (\\n or \\r\\n) presses Return and \\t presses Tab. On QEMU live views (Windows sandboxes) only ASCII can be typed: text with other characters returns an error and types nothing.',
 		{
 			text: z.string().describe('Text to type'),
 			delay_ms: z.coerce
@@ -188,10 +188,10 @@ export function registerVncTools(
 	// --- mouse_click ---
 	server.tool(
 		'mouse_click',
-		'Click the mouse at a specific position',
+		'Click the mouse at a specific position. The point must be on the screen (see get_screen_size).',
 		{
-			x: z.coerce.number().describe('X coordinate'),
-			y: z.coerce.number().describe('Y coordinate'),
+			x: z.coerce.number().describe('X coordinate, 0 to screen width - 1'),
+			y: z.coerce.number().describe('Y coordinate, 0 to screen height - 1'),
 			button: z
 				.enum(['left', 'middle', 'right'])
 				.optional()
@@ -205,10 +205,10 @@ export function registerVncTools(
 	// --- mouse_move ---
 	server.tool(
 		'mouse_move',
-		'Move the mouse cursor to a specific position',
+		'Move the mouse cursor to a specific position on the screen',
 		{
-			x: z.coerce.number().describe('X coordinate'),
-			y: z.coerce.number().describe('Y coordinate'),
+			x: z.coerce.number().describe('X coordinate, 0 to screen width - 1'),
+			y: z.coerce.number().describe('Y coordinate, 0 to screen height - 1'),
 			session_id: sessionId,
 		},
 		withSession(handleMouseMove),
@@ -217,7 +217,7 @@ export function registerVncTools(
 	// --- mouse_drag ---
 	server.tool(
 		'mouse_drag',
-		'Drag the mouse from one position to another with button held. Supports bezier curves via controlPoints.',
+		'Drag the mouse from one position to another with button held. Supports bezier curves via controlPoints. Start and end must be on the screen; steps that a control point pulls off the screen stop at the edge.',
 		{
 			startX: z.coerce.number().describe('Starting X coordinate'),
 			startY: z.coerce.number().describe('Starting Y coordinate'),
@@ -244,10 +244,10 @@ export function registerVncTools(
 	// --- scroll ---
 	server.tool(
 		'scroll',
-		'Scroll the mouse wheel at a specific position',
+		'Scroll the mouse wheel at a specific position on the screen',
 		{
-			x: z.coerce.number().describe('X coordinate'),
-			y: z.coerce.number().describe('Y coordinate'),
+			x: z.coerce.number().describe('X coordinate, 0 to screen width - 1'),
+			y: z.coerce.number().describe('Y coordinate, 0 to screen height - 1'),
 			direction: z.enum(['up', 'down', 'left', 'right']).describe('Scroll direction'),
 			clicks: z.coerce.number().optional().describe('Number of scroll steps (default: 3)'),
 			session_id: sessionId,
@@ -268,9 +268,12 @@ export function registerVncTools(
 	// --- wait_for_screen_change ---
 	server.tool(
 		'wait_for_screen_change',
-		'Wait until the remote screen content changes or timeout',
+		'Wait until the screen changes after this call starts, or until timeout_ms. The timeout covers the whole call, including the reference frame. Changes made before the call (or while it reads the reference frame, about 1 s on a 1920x1080 VNC screen) are not reported. The result names the changed area; a blinking text cursor counts as a change, so pass `region` to watch one part of the screen.',
 		{
-			timeout_ms: z.coerce.number().optional().describe('Maximum wait time in ms (default: 5000)'),
+			timeout_ms: z.coerce
+				.number()
+				.optional()
+				.describe('Maximum time of the whole call in ms (default: 5000)'),
 			region: z
 				.object({
 					x: z.coerce.number(),

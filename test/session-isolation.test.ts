@@ -51,6 +51,7 @@ class FakeClient implements RemoteSession {
 	readonly transport = 'vnc' as const;
 	state: RemoteSessionState = 'disconnected';
 	screenSize = { width: 1024, height: 768 };
+	readonly serverName = 'test';
 	pointer: [number, number][] = [];
 	disconnects = 0;
 	private listeners: (() => void)[] = [];
@@ -87,6 +88,9 @@ class FakeClient implements RemoteSession {
 	}
 	async waitForRect(): Promise<boolean> {
 		return false;
+	}
+	async capturePixels(): Promise<Buffer> {
+		return Buffer.alloc(4);
 	}
 	sendKey(): void {
 		// Not used by these tests.

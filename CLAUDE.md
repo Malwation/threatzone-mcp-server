@@ -56,6 +56,7 @@ stdio mode keeps `url` / `ws_url` / `ws_cookie`, a caller-chosen `session_id` an
   - `vnc-client.ts` orchestrates backend selection, manages the `Framebuffer` for screenshots.
   - `session-manager.ts` holds named sessions: default session (stdio only), reuse by ID, close and idle cleanup.
   - `ws-transport.ts` provides WebSocket transport for websockify proxies.
+  - `text-input.ts` turns text into keysyms on a US layout: Shift around every shifted character (QEMU never adds Shift), Return for `\n`, Tab for `\t`. On QEMU (Windows sandboxes; ServerInit name `QEMU (<vm name>)`) non-ASCII returns an error before any key is sent, because QEMU drops keysyms that its US keymap lacks.
 - **`errors.ts`** — `VncError` (extends `McpToolError` from `src/shared/errors.ts`) plus domain-specific error subclasses.
 - **`tools/connect.ts`** — central dispatch. Accepted inputs: `submission_uuid` calls the Public API `GET /submissions/{uuid}/dynamic/session` (via `src/api/client.ts`, with `api_token` or `THREATZONE_API_TOKEN`) and dials the returned VNC link. stdio mode only: `url` takes a raw `ws://`/`wss://` URL and keeps its scheme, and `ws_url` (+ optional `ws_cookie`) takes a pre-built websockify URL. Bare UUIDs and submission page URLs in `url` are rejected. Output strips the URL query so the live-view token is never printed. `connect` does not open RTC sessions now: the session route returns only VNC links.
 

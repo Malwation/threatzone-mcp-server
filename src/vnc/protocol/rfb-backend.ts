@@ -23,6 +23,8 @@ export interface RfbBackend extends EventEmitter {
 	redShift: number;
 	greenShift: number;
 	blueShift: number;
+	/** ServerInit desktop name. */
+	readonly desktopName: string;
 
 	/* RFB operations */
 	requestUpdate(incremental: boolean, x: number, y: number, w: number, h: number): void;
@@ -64,6 +66,7 @@ export function createRfb2Backend(options: Rfb2ConnectOptions): RfbBackend {
 	backend.clientCutText = (
 		client as unknown as { updateClipboard(text: string): void }
 	).updateClipboard.bind(client);
+	Object.defineProperty(backend, 'desktopName', { get: () => client.title ?? '' });
 	return backend;
 }
 

@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { SessionManager } from '../protocol/session-manager.js';
+import { typeText } from '../protocol/text-input.js';
 
 export interface FileDownloadArgs {
 	remotePath: string;
@@ -44,13 +45,7 @@ export async function handleFileDownload(
 		await sleep(1000);
 	}
 
-	// Type command
-	for (const char of cmd) {
-		const ks = keysym(char);
-		client.sendKey(ks, true);
-		client.sendKey(ks, false);
-		await sleep(8);
-	}
+	await typeText(client, cmd, 8);
 	await sleep(100);
 
 	// Press Enter

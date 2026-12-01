@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { BUTTON_MASK } from '../protocol/protocol-types.js';
 import type { SessionManager } from '../protocol/session-manager.js';
+import { assertOnScreen } from './coordinates.js';
 
 /**
  * Hold the press for ~50ms before releasing. Without this, Android (and
@@ -27,6 +28,7 @@ export async function handleMouseClick(
 	sessionManager: SessionManager,
 ): Promise<CallToolResult> {
 	const client = sessionManager.getSession(args.session_id);
+	assertOnScreen(client, args.x, args.y);
 	const button = args.button ?? 'left';
 	const clickType = args.click_type ?? 'single';
 	const mask = BUTTON_MASK[button];

@@ -48,6 +48,10 @@ export class VncClient implements RemoteSession {
 	screenSize: ScreenSize | null = null;
 	readonly config: VncSessionConfig;
 
+	get serverName(): string | null {
+		return this.client?.desktopName ?? null;
+	}
+
 	constructor(
 		config: VncSessionConfig,
 		options?: { connectTimeout?: number; screenshotTimeout?: number },
@@ -311,6 +315,15 @@ export class VncClient implements RemoteSession {
 		await this.waitForFrameUpdate(client);
 
 		return framebuffer.toImage(format, region, quality);
+	}
+
+	async capturePixels(region?: Region, refresh = false): Promise<Buffer> {
+		const { client, framebuffer, screenSize } = this.ensureConnected();
+		if (refresh) {
+			client.requestUpdate(false, 0, 0, screenSize.width, screenSize.height);
+			await this.waitForFrameUpdate(client);
+		}
+		return framebuffer.readRegion(region);
 	}
 
 	sendKey(keysym: number, down: boolean): void {

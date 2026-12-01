@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import * as net from 'node:net';
 import * as tls from 'node:tls';
-import * as zlib from 'node:zlib';
 import { AuthenticationError, ConnectionError, TimeoutError } from '../errors.js';
+import { EXTENDED_CLIPBOARD_ENCODING, ExtendedClipboard } from './ext-clipboard.js';
 import type { RfbBackend, RfbRect } from './rfb-backend.js';
 import { type WebSocketTransport, wsConnect } from './ws-transport.js';
 
@@ -30,7 +30,6 @@ const ENCODINGS = {
 	raw: 0,
 	copyRect: 1,
 	pseudoDesktopSize: -223,
-	extendedClipboard: -260,
 } as const;
 
 const VENCRYPT_SUBTYPES = {
@@ -176,12 +175,16 @@ export class VeNCryptClient extends EventEmitter implements RfbBackend {
 	redShift = 0;
 	greenShift = 0;
 	blueShift = 0;
+	desktopName = '';
 
 	private socket: net.Socket | WebSocketTransport | null = null;
 	private tlsSocket: tls.TLSSocket | null = null;
 	private reader: BufferedReader | null = null;
 	private readonly options: VeNCryptConnectOptions;
-	private serverSupportsExtClipboard = false;
+	private readonly clipboard = new ExtendedClipboard(
+		(message) => this.write(message),
+		(text) => this.emit('clipboard', text),
+	);
 
 	constructor(options: VeNCryptConnectOptions) {
 		super();
@@ -221,37 +224,16 @@ export class VeNCryptClient extends EventEmitter implements RfbBackend {
 	}
 
 	clientCutText(text: string): void {
-		if (this.serverSupportsExtClipboard) {
-			const utf8Buf = Buffer.from(text, 'utf-8');
-			const compressed = zlib.deflateSync(utf8Buf);
-			const payload = Buffer.alloc(4 + 4 + compressed.length);
-			payload.writeUInt32BE(3, 0); // flags: text(1) | provide(2)
-			payload.writeUInt32BE(utf8Buf.length, 4);
-			compressed.copy(payload, 8);
-
-			const header = Buffer.alloc(8);
-			header[0] = CLIENT_MSG.clientCutText;
-			header.writeUInt32BE((payload.length | 0x80000000) >>> 0, 4);
-			this.write(Buffer.concat([header, payload]));
-		} else {
-			const textBuf = Buffer.from(text, 'latin1');
-			const buf = Buffer.alloc(8 + textBuf.length);
-			buf[0] = CLIENT_MSG.clientCutText;
-			buf.writeUInt32BE(textBuf.length, 4);
-			textBuf.copy(buf, 8);
-			this.write(buf);
+		if (this.clipboard.supported) {
+			this.clipboard.setText(text);
+			return;
 		}
-	}
-
-	private sendExtendedClipboardCaps(): void {
-		const payload = Buffer.alloc(4 + 4);
-		payload.writeUInt32BE(17, 0); // flags: caps(16) | text(1)
-		payload.writeUInt32BE(10 * 1024 * 1024, 4); // 10MB max
-
-		const header = Buffer.alloc(8);
-		header[0] = CLIENT_MSG.clientCutText;
-		header.writeUInt32BE((payload.length | 0x80000000) >>> 0, 4);
-		this.write(Buffer.concat([header, payload]));
+		const textBuf = Buffer.from(text, 'latin1');
+		const buf = Buffer.alloc(8 + textBuf.length);
+		buf[0] = CLIENT_MSG.clientCutText;
+		buf.writeUInt32BE(textBuf.length, 4);
+		textBuf.copy(buf, 8);
+		this.write(buf);
 	}
 
 	end(): void {
@@ -472,7 +454,7 @@ export class VeNCryptClient extends EventEmitter implements RfbBackend {
 
 		// Desktop name
 		const nameLen = await reader.readUInt32BE();
-		await reader.read(nameLen); // discard title
+		this.desktopName = (await reader.read(nameLen)).toString('utf-8');
 
 		// SetPixelFormat — echo the server's pixel format back
 		const spf = Buffer.alloc(20);
@@ -482,12 +464,11 @@ export class VeNCryptClient extends EventEmitter implements RfbBackend {
 		this.write(spf);
 
 		// SetEncodings
-		// extendedClipboard required — macOS VNC drops legacy Latin-1 cutText silently.
 		const encodingList = [
 			ENCODINGS.raw,
 			ENCODINGS.copyRect,
 			ENCODINGS.pseudoDesktopSize,
-			ENCODINGS.extendedClipboard,
+			EXTENDED_CLIPBOARD_ENCODING,
 		];
 		const se = Buffer.alloc(4 + encodingList.length * 4);
 		se[0] = CLIENT_MSG.setEncodings;
@@ -616,33 +597,13 @@ export class VeNCryptClient extends EventEmitter implements RfbBackend {
 
 	private async readCutText(reader: BufferedReader): Promise<void> {
 		await reader.read(3); // padding
-		const rawLen = await reader.readUInt32BE();
-
-		if (rawLen & 0x80000000) {
-			const payloadLen = rawLen & 0x7fffffff;
-			const payload = await reader.read(payloadLen);
-			const flags = payload.readUInt32BE(0);
-
-			if (flags & 16) {
-				this.serverSupportsExtClipboard = true;
-				this.sendExtendedClipboardCaps();
-				return;
-			}
-			if (flags & 2 && flags & 1) {
-				const compressed = payload.subarray(8);
-				try {
-					const text = zlib.inflateSync(compressed).toString('utf-8');
-					this.emit('clipboard', text);
-				} catch {
-					this.emit('clipboard', compressed.toString('utf-8'));
-				}
-				return;
-			}
+		const length = await reader.readInt32BE();
+		if (length < 0) {
+			const payload = await reader.read(-length);
+			this.clipboard.handle(payload);
 			return;
 		}
-
-		const text = (await reader.read(rawLen)).toString('latin1');
-		this.emit('clipboard', text);
+		this.emit('clipboard', (await reader.read(length)).toString('latin1'));
 	}
 
 	/* -------------------------------------------------------------- */
