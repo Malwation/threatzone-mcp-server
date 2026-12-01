@@ -1,7 +1,5 @@
 export type RemoteSessionState = 'connecting' | 'connected' | 'disconnected' | 'error';
 
-export type RemoteTransport = 'vnc' | 'rtc';
-
 export type ImageFormat = 'png' | 'jpeg';
 
 export interface ScreenSize {
@@ -16,8 +14,6 @@ export interface Region {
 	height: number;
 }
 
-export type DeviceButton = 'back' | 'home' | 'power';
-
 export interface RemoteSessionConfig {
 	sessionId: string;
 	host: string;
@@ -25,16 +21,15 @@ export interface RemoteSessionConfig {
 }
 
 /**
- * Common surface implemented by VncClient and RtcClient. Tool handlers consume
- * sessions via this interface so they don't need to know which transport is
- * active. Methods that only apply to one transport (clipboard on RTC,
- * device_button on VNC) throw UnsupportedOnTransportError on the other side.
+ * Surface of a live-view session (VncClient). Tool handlers use this interface, so the tests can
+ * inject a fake client.
  */
 export interface RemoteSession {
-	readonly transport: RemoteTransport;
 	readonly config: RemoteSessionConfig;
 	readonly state: RemoteSessionState;
 	readonly screenSize: ScreenSize | null;
+	/** Desktop name from the VNC ServerInit (QEMU: "QEMU (<vm name>)"); null before the connect. */
+	readonly serverName: string | null;
 
 	connect(): Promise<void>;
 	disconnect(): void;
@@ -43,13 +38,14 @@ export interface RemoteSession {
 
 	screenshot(format?: ImageFormat, region?: Region, quality?: number): Promise<Buffer>;
 	waitForRect(timeoutMs: number): Promise<boolean>;
+	/**
+	 * Raw RGBA pixels of the latest frame, for change detection.
+	 * `refresh` asks the server for a full frame first.
+	 */
+	capturePixels(region?: Region, refresh?: boolean): Promise<Buffer>;
 
 	sendKey(keysym: number, down: boolean): void;
 	sendPointer(x: number, y: number, buttonMask: number): void;
-	sendDeviceButton(button: DeviceButton): void;
-
-	updateClipboard(text: string): void;
-	getClipboard(): string | null;
 
 	requestFramebufferUpdate(incremental: boolean): void;
 }

@@ -17,7 +17,7 @@ yarn install
 yarn run build
 ```
 
-Required tooling on PATH: **Node 20+**, **yarn 1.x**. `ffmpeg` + `ffprobe` are only needed if you'll touch the RTC/Android transport.
+Required tooling on PATH: **Node 20+**, **yarn 1.x**.
 
 ### 2. Configure
 
@@ -79,7 +79,7 @@ Biome doesn't catch this — it's on you.
 
 ### 3. No `any`, no `@ts-ignore`, no `as any`
 
-Use `unknown` and narrow with type guards or `instanceof`. The `skipLibCheck: true` flag is load-bearing for `rfb2` and `@roamhq/wrtc` only — don't take it as license to weaken types in your own code.
+Use `unknown` and narrow with type guards or `instanceof`. The `skipLibCheck: true` flag is load-bearing for `rfb2` only — don't take it as license to weaken types in your own code.
 
 ```bash
 # Verification — must return zero matches
@@ -88,7 +88,7 @@ grep -rE ":\s*any\b|@ts-ignore|as\s+any" src/
 
 ### 4. Don't touch unrelated domains
 
-`src/vnc/`, `src/rtc/`, `src/shared/`, and `src/api/` are independent. A PR adding a new API tool should not modify VNC files. If you find a bug in another domain, file a separate issue and PR — don't bundle.
+`src/vnc/`, `src/shared/`, and `src/api/` are independent. A PR adding a new API tool should not modify VNC files. If you find a bug in another domain, file a separate issue and PR — don't bundle.
 
 The only file that legitimately gets touched across domains is `src/index.ts`, and only when wiring a brand new domain.
 
@@ -212,7 +212,7 @@ export async function handleNewTool(
 }
 ```
 
-Register in `src/vnc/register.ts` with `server.tool(name, description, zodSchema, withSession(handleNewTool))`. `withSession` runs the handler inside `sessionManager.run`: a closed session reconnects first, a failed reconnect returns the "live view ended" error, and the idle timeout does not close the session during the call. Use the shared `sessionId` schema for `session_id`: it is required in HTTP mode and optional in stdio mode. Never add a default-session fallback for HTTP mode, and never let the caller choose a session ID there. `connect` derives it from the live-view link. If the tool is RTC-only, implement on `RtcClient` only and have `VncClient` throw `UnsupportedOnTransportError`. Tool handlers consume sessions via the shared `RemoteSession` interface — don't branch on transport.
+Register in `src/vnc/register.ts` with `server.tool(name, description, zodSchema, withSession(handleNewTool))`. `withSession` runs the handler inside `sessionManager.run`: a closed session reconnects first, a failed reconnect returns the "live view ended" error, and the idle timeout does not close the session during the call. Use the shared `sessionId` schema for `session_id`: it is required in HTTP mode and optional in stdio mode. Never add a default-session fallback for HTTP mode, and never let the caller choose a session ID there. `connect` derives it from the live-view link. Tool handlers consume sessions via the shared `RemoteSession` interface.
 
 VNC tool names are **unprefixed** (legacy). The `tz_` prefix is reserved for the API domain.
 

@@ -39,18 +39,13 @@ const SESSION_TOOLS = [
 	'scroll',
 	'get_screen_size',
 	'wait_for_screen_change',
-	'file_upload',
-	'file_download',
-	'clipboard_write',
-	'device_button',
-	'clipboard_read',
 ];
 
 /** Stands in for VncClient: records dials, pointer events and disconnects. */
 class FakeClient implements RemoteSession {
-	readonly transport = 'vnc' as const;
 	state: RemoteSessionState = 'disconnected';
 	screenSize = { width: 1024, height: 768 };
+	readonly serverName = 'test';
 	pointer: [number, number][] = [];
 	disconnects = 0;
 	private listeners: (() => void)[] = [];
@@ -88,20 +83,14 @@ class FakeClient implements RemoteSession {
 	async waitForRect(): Promise<boolean> {
 		return false;
 	}
+	async capturePixels(): Promise<Buffer> {
+		return Buffer.alloc(4);
+	}
 	sendKey(): void {
 		// Not used by these tests.
 	}
 	sendPointer(x: number, y: number): void {
 		this.pointer.push([x, y]);
-	}
-	sendDeviceButton(): void {
-		// Not used by these tests.
-	}
-	updateClipboard(): void {
-		// Not used by these tests.
-	}
-	getClipboard(): string | null {
-		return null;
 	}
 	requestFramebufferUpdate(): void {
 		// Not used by these tests.

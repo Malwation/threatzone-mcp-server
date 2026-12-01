@@ -1,5 +1,4 @@
-import { UnsupportedOnTransportError } from '../../rtc/errors.js';
-import type { DeviceButton, RemoteSession, RemoteTransport } from '../../shared/remote-session.js';
+import type { RemoteSession } from '../../shared/remote-session.js';
 import { ConnectionError, TimeoutError } from '../errors.js';
 import { Framebuffer } from './framebuffer.js';
 import type {
@@ -40,13 +39,15 @@ export class VncClient implements RemoteSession {
 	private framebuffer: Framebuffer | null = null;
 	private connectTimeout: number;
 	private screenshotTimeout: number;
-	private lastClipboardText: string | null = null;
 	private closeListeners: (() => void)[] = [];
 
-	readonly transport: RemoteTransport = 'vnc';
 	state: VncSessionState = 'disconnected';
 	screenSize: ScreenSize | null = null;
 	readonly config: VncSessionConfig;
+
+	get serverName(): string | null {
+		return this.client?.desktopName ?? null;
+	}
 
 	constructor(
 		config: VncSessionConfig,
@@ -252,10 +253,6 @@ export class VncClient implements RemoteSession {
 			this.framebuffer?.resize(rect.width, rect.height);
 		});
 
-		cli.on('clipboard', (text: string) => {
-			this.lastClipboardText = text;
-		});
-
 		cli.on('error', (err: string | Error) => {
 			if (this.state !== 'connecting') {
 				this.state = 'error';
@@ -287,17 +284,6 @@ export class VncClient implements RemoteSession {
 		this.state = 'disconnected';
 		this.framebuffer = null;
 		this.screenSize = null;
-		this.lastClipboardText = null;
-	}
-
-	updateClipboard(text: string): void {
-		const { client } = this.ensureConnected();
-		client.clientCutText(text);
-	}
-
-	getClipboard(): string | null {
-		this.ensureConnected();
-		return this.lastClipboardText;
 	}
 
 	async screenshot(
@@ -313,6 +299,15 @@ export class VncClient implements RemoteSession {
 		return framebuffer.toImage(format, region, quality);
 	}
 
+	async capturePixels(region?: Region, refresh = false): Promise<Buffer> {
+		const { client, framebuffer, screenSize } = this.ensureConnected();
+		if (refresh) {
+			client.requestUpdate(false, 0, 0, screenSize.width, screenSize.height);
+			await this.waitForFrameUpdate(client);
+		}
+		return framebuffer.readRegion(region);
+	}
+
 	sendKey(keysym: number, down: boolean): void {
 		const { client } = this.ensureConnected();
 		client.keyEvent(keysym, down ? 1 : 0);
@@ -321,10 +316,6 @@ export class VncClient implements RemoteSession {
 	sendPointer(x: number, y: number, buttonMask: number): void {
 		const { client } = this.ensureConnected();
 		client.pointerEvent(x, y, buttonMask);
-	}
-
-	sendDeviceButton(_button: DeviceButton): void {
-		throw new UnsupportedOnTransportError('vnc', 'device_button');
 	}
 
 	requestFramebufferUpdate(incremental: boolean): void {

@@ -1,7 +1,6 @@
 import * as crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as net from 'node:net';
-import * as zlib from 'node:zlib';
 import { AuthenticationError, ConnectionError, TimeoutError } from '../errors.js';
 import type { RfbBackend, RfbRect } from './rfb-backend.js';
 import { type WebSocketTransport, wsConnect } from './ws-transport.js';
@@ -16,7 +15,6 @@ const CLIENT_MSG = {
 	fbUpdate: 3,
 	keyEvent: 4,
 	pointerEvent: 5,
-	clientCutText: 6,
 } as const;
 
 const SERVER_MSG = {
@@ -30,7 +28,6 @@ const ENCODINGS = {
 	raw: 0,
 	copyRect: 1,
 	pseudoDesktopSize: -223,
-	extendedClipboard: -260,
 } as const;
 
 const RA2_SUBTYPE_USERPASS = 1;
@@ -361,12 +358,12 @@ export class Ra2neClient extends EventEmitter implements RfbBackend {
 	redShift = 0;
 	greenShift = 0;
 	blueShift = 0;
+	desktopName = '';
 
 	private socket: net.Socket | WebSocketTransport | null = null;
 	private reader: BufferedReader | null = null;
 	private activeReader: ProtocolReader | null = null;
 	private readonly options: Ra2neConnectOptions;
-	private serverSupportsExtClipboard = false;
 
 	/* Encryption state — populated during handshake, used post-auth for RA2 types */
 	private encryptedMode = false;
@@ -406,42 +403,6 @@ export class Ra2neClient extends EventEmitter implements RfbBackend {
 		buf.writeUInt16BE(x, 2);
 		buf.writeUInt16BE(y, 4);
 		this.write(buf);
-	}
-
-	clientCutText(text: string): void {
-		if (this.serverSupportsExtClipboard) {
-			const utf8Buf = Buffer.from(text, 'utf-8');
-			const compressed = zlib.deflateSync(utf8Buf);
-			// flags: text(1) | provide(2) = 3
-			const payload = Buffer.alloc(4 + 4 + compressed.length);
-			payload.writeUInt32BE(3, 0);
-			payload.writeUInt32BE(utf8Buf.length, 4);
-			compressed.copy(payload, 8);
-
-			const header = Buffer.alloc(8);
-			header[0] = CLIENT_MSG.clientCutText;
-			header.writeUInt32BE((payload.length | 0x80000000) >>> 0, 4);
-			this.write(Buffer.concat([header, payload]));
-		} else {
-			const textBuf = Buffer.from(text, 'latin1');
-			const buf = Buffer.alloc(8 + textBuf.length);
-			buf[0] = CLIENT_MSG.clientCutText;
-			buf.writeUInt32BE(textBuf.length, 4);
-			textBuf.copy(buf, 8);
-			this.write(buf);
-		}
-	}
-
-	private sendExtendedClipboardCaps(): void {
-		// flags: caps(16) | text(1) = 17
-		const payload = Buffer.alloc(4 + 4);
-		payload.writeUInt32BE(17, 0);
-		payload.writeUInt32BE(10 * 1024 * 1024, 4); // 10MB max for text
-
-		const header = Buffer.alloc(8);
-		header[0] = CLIENT_MSG.clientCutText;
-		header.writeUInt32BE((payload.length | 0x80000000) >>> 0, 4);
-		this.write(Buffer.concat([header, payload]));
 	}
 
 	end(): void {
@@ -811,7 +772,7 @@ export class Ra2neClient extends EventEmitter implements RfbBackend {
 
 		// Desktop name
 		const nameLen = await reader.readUInt32BE();
-		await reader.read(nameLen);
+		this.desktopName = (await reader.read(nameLen)).toString('utf-8');
 
 		// SetPixelFormat
 		const spf = Buffer.alloc(20);
@@ -819,13 +780,7 @@ export class Ra2neClient extends EventEmitter implements RfbBackend {
 		pf.copy(spf, 4);
 		this.write(spf);
 
-		// extendedClipboard required — macOS VNC drops legacy Latin-1 cutText silently.
-		const encodingList = [
-			ENCODINGS.raw,
-			ENCODINGS.copyRect,
-			ENCODINGS.pseudoDesktopSize,
-			ENCODINGS.extendedClipboard,
-		];
+		const encodingList = [ENCODINGS.raw, ENCODINGS.copyRect, ENCODINGS.pseudoDesktopSize];
 		const se = Buffer.alloc(4 + encodingList.length * 4);
 		se[0] = CLIENT_MSG.setEncodings;
 		se.writeUInt16BE(encodingList.length, 2);
@@ -833,8 +788,6 @@ export class Ra2neClient extends EventEmitter implements RfbBackend {
 			se.writeInt32BE(encodingList[i], 4 + i * 4);
 		}
 		this.write(se);
-
-		// Note: extended clipboard caps are sent only after server announces support
 
 		// Request initial framebuffer update
 		this.requestUpdate(false, 0, 0, this.width, this.height);
@@ -862,7 +815,7 @@ export class Ra2neClient extends EventEmitter implements RfbBackend {
 						this.emit('bell');
 						break;
 					case SERVER_MSG.cutText:
-						await this.readCutText(reader);
+						await this.skipCutText(reader);
 						break;
 					default:
 						console.error(`RA2ne: unknown server message type ${msgType}`);
@@ -939,42 +892,10 @@ export class Ra2neClient extends EventEmitter implements RfbBackend {
 		await reader.read(numColors * 6);
 	}
 
-	private async readCutText(reader: ProtocolReader): Promise<void> {
+	/** The MCP has no clipboard tools: ServerCutText is read past and dropped. */
+	private async skipCutText(reader: ProtocolReader): Promise<void> {
 		await reader.read(3); // padding
-		const rawLen = await reader.readUInt32BE();
-
-		if (rawLen & 0x80000000) {
-			// Extended clipboard format
-			const payloadLen = rawLen & 0x7fffffff;
-			const payload = await reader.read(payloadLen);
-			const flags = payload.readUInt32BE(0);
-
-			if (flags & 16) {
-				// Caps message — server supports extended clipboard
-				this.serverSupportsExtClipboard = true;
-				this.sendExtendedClipboardCaps();
-				return;
-			}
-			if (flags & 2 && flags & 1) {
-				// Provide action with text format: [flags][uncompressedSize][zlib data]
-				const uncompressedSize = payload.readUInt32BE(4);
-				const compressed = payload.subarray(8);
-				try {
-					const text = zlib.inflateSync(compressed).toString('utf-8');
-					this.emit('clipboard', text);
-				} catch {
-					// Decompression failed — try as raw UTF-8
-					this.emit('clipboard', compressed.toString('utf-8'));
-				}
-				return;
-			}
-			// Other extended formats — ignore
-			return;
-		}
-
-		// Standard Latin-1 cuttext
-		const text = (await reader.read(rawLen)).toString('latin1');
-		this.emit('clipboard', text);
+		await reader.read(Math.abs(await reader.readInt32BE()));
 	}
 
 	/* Helpers */

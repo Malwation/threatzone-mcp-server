@@ -1,12 +1,9 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { BUTTON_MASK } from '../protocol/protocol-types.js';
 import type { SessionManager } from '../protocol/session-manager.js';
+import { assertOnScreen } from './coordinates.js';
 
-/**
- * Settle pause after the press (before the first move) and after the last
- * move (before the release). Same rationale as TAP_HOLD_MS in mouse-click.ts:
- * Android needs the touch to look like a real, non-instant gesture.
- */
+/** Pause after the press (before the first move) and after the last move (before the release). */
 const DRAG_SETTLE_MS = 40;
 
 interface Point {
@@ -86,6 +83,11 @@ export async function handleMouseDrag(
 	sessionManager: SessionManager,
 ): Promise<CallToolResult> {
 	const client = sessionManager.getSession(args.session_id);
+	assertOnScreen(client, args.startX, args.startY, 'start');
+	assertOnScreen(client, args.endX, args.endY, 'end');
+	// Control points may pull the curve past the edge: keep every step on the screen.
+	const maxX = (client.screenSize?.width ?? 65536) - 1;
+	const maxY = (client.screenSize?.height ?? 65536) - 1;
 	const mask = BUTTON_MASK[args.button ?? 'left'];
 	const steps = args.steps ?? 10;
 	const delay = args.delay_ms ?? 5;
@@ -104,7 +106,11 @@ export async function handleMouseDrag(
 	for (let i = 1; i <= steps; i++) {
 		const t = i / steps;
 		const p = bezierPoint(t, start, end, cp);
-		client.sendPointer(Math.round(p.x), Math.round(p.y), mask);
+		client.sendPointer(
+			Math.min(Math.max(Math.round(p.x), 0), maxX),
+			Math.min(Math.max(Math.round(p.y), 0), maxY),
+			mask,
+		);
 		if (delay > 0) await sleep(delay);
 	}
 

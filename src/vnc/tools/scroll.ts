@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { SCROLL_DIRECTION_MASK } from '../protocol/protocol-types.js';
 import type { SessionManager } from '../protocol/session-manager.js';
+import { assertOnScreen } from './coordinates.js';
 
 export interface ScrollArgs {
 	x: number;
@@ -12,6 +13,7 @@ export interface ScrollArgs {
 
 export function handleScroll(args: ScrollArgs, sessionManager: SessionManager): CallToolResult {
 	const client = sessionManager.getSession(args.session_id);
+	assertOnScreen(client, args.x, args.y);
 	const mask = SCROLL_DIRECTION_MASK[args.direction];
 	const clicks = args.clicks ?? 3;
 

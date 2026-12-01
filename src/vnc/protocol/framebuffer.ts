@@ -101,6 +101,21 @@ export class Framebuffer {
 		}
 	}
 
+	/** Copy of the RGBA pixels of `region` (whole screen if omitted), clipped to the screen. */
+	readRegion(region?: Region): Buffer {
+		if (!region) return Buffer.from(this.buffer);
+		const x = Math.max(0, Math.min(region.x, this.width));
+		const y = Math.max(0, Math.min(region.y, this.height));
+		const w = Math.max(0, Math.min(region.width, this.width - x));
+		const h = Math.max(0, Math.min(region.height, this.height - y));
+		const out = Buffer.alloc(w * h * 4);
+		for (let row = 0; row < h; row++) {
+			const start = ((y + row) * this.width + x) * 4;
+			this.buffer.copy(out, row * w * 4, start, start + w * 4);
+		}
+		return out;
+	}
+
 	async toImage(format: ImageFormat, region?: Region, quality?: number): Promise<Buffer> {
 		let image = sharp(this.buffer, {
 			raw: { width: this.width, height: this.height, channels: 4 },
