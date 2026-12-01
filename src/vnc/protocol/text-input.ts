@@ -17,11 +17,10 @@ export interface KeyStroke {
 /**
  * Whether the server can type characters outside ASCII. QEMU's VNC server (Windows sandbox VMs,
  * desktop name "QEMU" or "QEMU (<vm name>)") maps keysyms through a fixed US keymap and drops the rest
- * without an error; RTC maps keys to US physical keys. Other VNC servers (TigerVNC, macOS) accept
- * Unicode keysyms (0x01000000 + code point).
+ * without an error. Other VNC servers (TigerVNC, macOS) accept Unicode keysyms (0x01000000 + code point).
  */
 export function acceptsUnicodeKeysyms(session: RemoteSession): boolean {
-	return session.transport === 'vnc' && !/^QEMU(?: \(|$)/.test(session.serverName ?? '');
+	return !/^QEMU(?: \(|$)/.test(session.serverName ?? '');
 }
 
 /**

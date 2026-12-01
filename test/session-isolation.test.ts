@@ -39,12 +39,10 @@ const SESSION_TOOLS = [
 	'scroll',
 	'get_screen_size',
 	'wait_for_screen_change',
-	'device_button',
 ];
 
 /** Stands in for VncClient: records dials, pointer events and disconnects. */
 class FakeClient implements RemoteSession {
-	readonly transport = 'vnc' as const;
 	state: RemoteSessionState = 'disconnected';
 	screenSize = { width: 1024, height: 768 };
 	readonly serverName = 'test';
@@ -93,9 +91,6 @@ class FakeClient implements RemoteSession {
 	}
 	sendPointer(x: number, y: number): void {
 		this.pointer.push([x, y]);
-	}
-	sendDeviceButton(): void {
-		// Not used by these tests.
 	}
 	requestFramebufferUpdate(): void {
 		// Not used by these tests.

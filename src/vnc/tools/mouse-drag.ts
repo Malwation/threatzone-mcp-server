@@ -3,11 +3,7 @@ import { BUTTON_MASK } from '../protocol/protocol-types.js';
 import type { SessionManager } from '../protocol/session-manager.js';
 import { assertOnScreen } from './coordinates.js';
 
-/**
- * Settle pause after the press (before the first move) and after the last
- * move (before the release). Same rationale as TAP_HOLD_MS in mouse-click.ts:
- * Android needs the touch to look like a real, non-instant gesture.
- */
+/** Pause after the press (before the first move) and after the last move (before the release). */
 const DRAG_SETTLE_MS = 40;
 
 interface Point {

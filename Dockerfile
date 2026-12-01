@@ -19,11 +19,6 @@ RUN --mount=type=cache,target=/usr/local/share/.cache/yarn \
 # ---------- runtime ----------
 FROM node:24-slim AS runtime
 
-# ffmpeg + ffprobe are required by the RTC transport (H.264 decode + probe)
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg \
- && rm -rf /var/lib/apt/lists/*
-
 ENV NODE_ENV=production \
     MCP_TRANSPORT=http \
     MCP_HTTP_HOST=0.0.0.0 \

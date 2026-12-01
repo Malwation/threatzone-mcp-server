@@ -1,5 +1,4 @@
-import { UnsupportedOnTransportError } from '../../rtc/errors.js';
-import type { DeviceButton, RemoteSession, RemoteTransport } from '../../shared/remote-session.js';
+import type { RemoteSession } from '../../shared/remote-session.js';
 import { ConnectionError, TimeoutError } from '../errors.js';
 import { Framebuffer } from './framebuffer.js';
 import type {
@@ -42,7 +41,6 @@ export class VncClient implements RemoteSession {
 	private screenshotTimeout: number;
 	private closeListeners: (() => void)[] = [];
 
-	readonly transport: RemoteTransport = 'vnc';
 	state: VncSessionState = 'disconnected';
 	screenSize: ScreenSize | null = null;
 	readonly config: VncSessionConfig;
@@ -318,10 +316,6 @@ export class VncClient implements RemoteSession {
 	sendPointer(x: number, y: number, buttonMask: number): void {
 		const { client } = this.ensureConnected();
 		client.pointerEvent(x, y, buttonMask);
-	}
-
-	sendDeviceButton(_button: DeviceButton): void {
-		throw new UnsupportedOnTransportError('vnc', 'device_button');
 	}
 
 	requestFramebufferUpdate(incremental: boolean): void {

@@ -5,7 +5,6 @@ import type { ToolContext } from '../shared/tool-context.js';
 import { errorResult } from './errors.js';
 import type { SessionManager } from './protocol/session-manager.js';
 import { handleConnect } from './tools/connect.js';
-import { handleDeviceButton } from './tools/device-button.js';
 import { handleDisconnect } from './tools/disconnect.js';
 import { handleGetScreenSize } from './tools/get-screen-size.js';
 import { handleMouseClick } from './tools/mouse-click.js';
@@ -282,16 +281,5 @@ export function registerVncTools(
 			session_id: sessionId,
 		},
 		withSession(handleWaitForScreenChange),
-	);
-
-	// --- device_button ---
-	server.tool(
-		'device_button',
-		'Press an Android device button (RTC sessions only)',
-		{
-			button: z.enum(['back', 'home', 'power']).describe('Which physical device button to press'),
-			session_id: sessionId,
-		},
-		withSession(handleDeviceButton),
 	);
 }

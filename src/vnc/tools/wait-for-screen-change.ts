@@ -48,8 +48,7 @@ export async function handleWaitForScreenChange(
 		const now = await client.capturePixels(args.region, false);
 		if (now.equals(ref)) return null;
 		const elapsed = Date.now() - start;
-		const box =
-			client.transport === 'vnc' && now.length === ref.length ? changedBox(ref, now, width) : null;
+		const box = now.length === ref.length ? changedBox(ref, now, width) : null;
 		const offsetX = args.region?.x ?? 0;
 		const offsetY = args.region?.y ?? 0;
 		const where = box

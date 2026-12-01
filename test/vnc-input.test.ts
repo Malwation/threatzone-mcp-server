@@ -20,7 +20,6 @@ const HEIGHT = 1080;
 
 /** Records key and pointer events. `pixels` stands in for the framebuffer of wait_for_screen_change. */
 class RecordingClient implements RemoteSession {
-	readonly transport = 'vnc' as const;
 	state: RemoteSessionState = 'disconnected';
 	screenSize = { width: WIDTH, height: HEIGHT };
 	keys: [number, boolean][] = [];
@@ -68,9 +67,6 @@ class RecordingClient implements RemoteSession {
 	}
 	sendPointer(x: number, y: number, mask: number): void {
 		this.pointer.push([x, y, mask]);
-	}
-	sendDeviceButton(): void {
-		// Not used by these tests.
 	}
 	requestFramebufferUpdate(): void {
 		// The fake has no server to ask.

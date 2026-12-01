@@ -393,30 +393,6 @@
 		}
 	},
 	{
-		"name": "device_button",
-		"description": "Press an Android device button (RTC sessions only)",
-		"inputSchema": {
-			"type": "object",
-			"properties": {
-				"button": {
-					"type": "string",
-					"enum": ["back", "home", "power"],
-					"description": "Which physical device button to press"
-				},
-				"session_id": {
-					"type": "string",
-					"description": "Session ID"
-				}
-			},
-			"required": ["button"],
-			"additionalProperties": false,
-			"$schema": "http://json-schema.org/draft-07/schema#"
-		},
-		"execution": {
-			"taskSupport": "forbidden"
-		}
-	},
-	{
 		"name": "tz_me",
 		"description": "Get account information for the authenticated API token: user details, workspace, subscription plan, current usage counters (API requests, daily submissions, concurrent slots), and enabled analysis modules. Counts against your API request limit.",
 		"inputSchema": {

@@ -30,11 +30,10 @@ Use this MCP server when an agent needs to:
 ## Features
 
 - **48 API tools** wrapping the full [Threat.Zone Public API](https://app.threat.zone/public-api/guide) — full read + write surface
-- **12 VNC computer-use tools** — screenshot, keyboard, mouse, all driving the live sandbox VM during dynamic analysis
+- **11 VNC computer-use tools** — screenshot, keyboard, mouse, all driving the live sandbox VM during dynamic analysis
 - **Submission connect** — pass a sandbox `submission_uuid`; the server gets the live-view link from the Public API (`GET /submissions/{uuid}/dynamic/session`) and connects over VNC websockify
 - **Multi-backend VNC** — auto-selects RFB (None / VNC-Auth), RSA-AES (RA2/RA2ne), or VeNCrypt/TLS based on server security type
 - **Streamable HTTP transport** by default — one process serves multiple agents concurrently; flip to `stdio` for single-shot CLI debugging
-- **WebRTC backend** for Android sandbox sessions (H.264, werift). `connect` does not open RTC sessions in this release.
 
 ---
 
@@ -106,7 +105,7 @@ Use these to attach to (and detach from) a live sandbox VM. Pass the sandbox sub
 In HTTP mode (the default, and the hosted server), each live view is a separate session:
 
 1. `connect` takes only `submission_uuid` (and `api_token`). The result holds a `session_id`.
-2. Pass that `session_id` to every session tool (`screenshot`, `mouse_*`, `send_key`, `type_text`, `scroll`, `wait_for_screen_change`, `get_screen_size`, `device_button`, `disconnect`). The argument is required. There is no default session.
+2. Pass that `session_id` to every session tool (`screenshot`, `mouse_*`, `send_key`, `type_text`, `scroll`, `wait_for_screen_change`, `get_screen_size`, `disconnect`). The argument is required. There is no default session.
 3. The server makes the `session_id` from the live-view link. You cannot choose it. A `connect` call for the same run returns the same `session_id` and uses the open connection.
 4. The connection closes after 5 minutes with no tool call, or when the network drops. The session stays: the next tool call reconnects to the same live view and then runs. A long call (for example `wait_for_screen_change`) keeps its session open.
 5. When the sandbox run ends, the reconnect fails. The tool call returns a "live view ended" error with the gateway close code, and the session is removed. If the run is still in progress, call `connect` with `submission_uuid` again.
@@ -148,12 +147,6 @@ The live view has no clipboard and no file path into or out of the sandbox VM: o
 
 - To put a file in the VM, submit it with `tz_submit_sandbox` before the run. For more than one file, submit an archive and set `entrypoint`.
 - To get files that the run writes, wait for the run to end, list them with `tz_submission_artifacts`, and download them with `tz_download_artifact`.
-
-### VNC: Android-only
-
-| Tool | Description |
-|---|---|
-| `device_button` | Press a physical Android button (`back`, `home`, `power`) — RTC sessions only |
 
 ---
 
@@ -324,9 +317,8 @@ src/
 ├── index.ts              # Orchestrator: picks transport, wires registerVncTools + registerApiTools
 ├── shared/               # RemoteSession interface + McpToolError base
 ├── api/                  # Public API tools (48: 43 read-only + 5 submit)
-├── vnc/                  # VNC computer-use (16 tools, auto-detected backend)
-│   └── protocol/         # rfb2, RSA-AES, VeNCrypt backends
-└── rtc/                  # WebRTC client for Android device gateways (werift, H.264)
+└── vnc/                  # VNC computer-use (11 tools, auto-detected backend)
+    └── protocol/         # rfb2, RSA-AES, VeNCrypt backends
 ```
 
 The VNC client auto-detects the right backend by probing the server's supported security types:
