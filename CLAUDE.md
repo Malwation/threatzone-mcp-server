@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-The official Threat.Zone MCP (Model Context Protocol) server. Provides VNC and WebRTC computer-use capabilities (screenshots, keyboard/mouse control, clipboard on VNC, file transfer on VNC, Android device buttons on RTC). Defaults to **Streamable HTTP transport** for on-prem hosting; `MCP_TRANSPORT=stdio` flips it back to stdio for local CLI debugging. Structured as a multi-domain server where each feature domain (VNC, RTC, future APIs) is self-contained but shares a `RemoteSession` interface that tool handlers consume.
+The official Threat.Zone MCP (Model Context Protocol) server. Provides VNC and WebRTC computer-use capabilities (screenshots, keyboard/mouse control, Android device buttons on RTC). It has no clipboard or file-transfer tools: a running sandbox VM has no clipboard or file path, only key and mouse input. Defaults to **Streamable HTTP transport** for on-prem hosting; `MCP_TRANSPORT=stdio` flips it back to stdio for local CLI debugging. Structured as a multi-domain server where each feature domain (VNC, RTC, future APIs) is self-contained but shares a `RemoteSession` interface that tool handlers consume.
 
 ## Commands
 
@@ -21,7 +21,7 @@ The official Threat.Zone MCP (Model Context Protocol) server. Provides VNC and W
 
 `src/index.ts` is a thin orchestrator: loads `.env` via `dotenv/config`, then branches on `MCP_TRANSPORT`. In HTTP mode it serves the Express app from `src/http-app.ts` (`createHttpApp`): one `/mcp` route plus `/healthz`, a fresh `McpServer` + `StreamableHTTPServerTransport` per MCP session (keyed by the `mcp-session-id` header), bound to `MCP_HTTP_HOST:MCP_HTTP_PORT` (defaults `127.0.0.1:7860`). In stdio mode it falls back to the original single-server `StdioServerTransport` boot. Both paths call `registerVncTools(server, ctx, sessionManager)` and `registerApiTools(server, ctx)`. On SIGINT/SIGTERM, `installShutdownHandlers` (`src/shutdown.ts`) calls `sessionManager.disconnectAll()` and exits with 130/143.
 
-**Transport mode and the server disk.** `index.ts` parses `MCP_TRANSPORT` once (`parseTransportMode` in `src/shared/tool-context.ts`) and passes a `ToolContext` to `registerApiTools(server, ctx)`. Tools read the mode from that context, never from `process.env`. In HTTP mode no tool reads or writes a path on the server disk: the `tz_download_*` schemas have no `save_to`, and `tz_submit_sandbox` / `tz_submit_static` / `tz_submit_cdr` have no `file_path` (only `file_base64` + `filename`). A download over 25 MB returns the Public API URL and a `curl` command with a `<YOUR_API_TOKEN>` placeholder, and the server does not read the body. stdio mode keeps `save_to` and `file_path`. VNC `file_upload` / `file_download` take base64 content and a remote VM path only, so they are the same in both modes. Keep this rule for every new tool.
+**Transport mode and the server disk.** `index.ts` parses `MCP_TRANSPORT` once (`parseTransportMode` in `src/shared/tool-context.ts`) and passes a `ToolContext` to `registerApiTools(server, ctx)`. Tools read the mode from that context, never from `process.env`. In HTTP mode no tool reads or writes a path on the server disk: the `tz_download_*` schemas have no `save_to`, and `tz_submit_sandbox` / `tz_submit_static` / `tz_submit_cdr` have no `file_path` (only `file_base64` + `filename`). A download over 25 MB returns the Public API URL and a `curl` command with a `<YOUR_API_TOKEN>` placeholder, and the server does not read the body. stdio mode keeps `save_to` and `file_path`. Keep this rule for every new tool.
 
 Each feature domain lives in its own directory under `src/` and exports a `registerXxxTools(server)` function. To add a new domain, create the directory and add one call inside `startStdio` and `startHttp` in `index.ts` (the per-session McpServer setup).
 
@@ -44,13 +44,13 @@ stdio mode keeps `url` / `ws_url` / `ws_cookie`, a caller-chosen `session_id` an
 
 ### Shared (`src/shared/`)
 
-- **`remote-session.ts`** — `RemoteSession` interface implemented by both `VncClient` and `RtcClient`. Tool handlers consume sessions via this interface so they don't need to branch on transport. Methods that only apply to one side throw `UnsupportedOnTransportError` on the other (clipboard/file on RTC, `device_button` on VNC).
+- **`remote-session.ts`** — `RemoteSession` interface implemented by both `VncClient` and `RtcClient`. Tool handlers consume sessions via this interface so they don't need to branch on transport. Methods that only apply to one side throw `UnsupportedOnTransportError` on the other (`device_button` on VNC).
 - **`errors.ts`** — `McpToolError` base class.
 
 ### VNC domain (`src/vnc/`)
 
-- **`register.ts`** — `registerVncTools(server, ctx, sessionManager)` registers all 16 MCP tools with their Zod schemas. The schemas depend on `ctx.transportMode` (see Session model). Despite the name and directory, this is the central dispatch for *all* session-routed tools (including RTC-only `device_button`); transport routing happens inside each handler via the shared `RemoteSession`.
-- **`tools/`** — One handler file per MCP tool (connect, disconnect, screenshot, send-key, type-text, mouse-click, mouse-move, mouse-drag, scroll, get-screen-size, wait-for-screen-change, clipboard-read, clipboard-write, file-upload, file-download, device-button).
+- **`register.ts`** — `registerVncTools(server, ctx, sessionManager)` registers all 12 MCP tools with their Zod schemas. The schemas depend on `ctx.transportMode` (see Session model). Despite the name and directory, this is the central dispatch for *all* session-routed tools (including RTC-only `device_button`); transport routing happens inside each handler via the shared `RemoteSession`.
+- **`tools/`** — One handler file per MCP tool (connect, disconnect, screenshot, send-key, type-text, mouse-click, mouse-move, mouse-drag, scroll, get-screen-size, wait-for-screen-change, device-button).
 - **`protocol/`** — VNC protocol layer:
   - Three connection backends selected by probing security types: `rfb-backend.ts` (None/VNC-Auth), `ra2ne-client.ts` (RSA-AES), `vencrypt-client.ts` (VeNCrypt/TLS). All implement `RfbBackend`.
   - `vnc-client.ts` orchestrates backend selection, manages the `Framebuffer` for screenshots.

@@ -4,13 +4,9 @@ import { z } from 'zod';
 import type { ToolContext } from '../shared/tool-context.js';
 import { errorResult } from './errors.js';
 import type { SessionManager } from './protocol/session-manager.js';
-import { handleClipboardRead } from './tools/clipboard-read.js';
-import { handleClipboardWrite } from './tools/clipboard-write.js';
 import { handleConnect } from './tools/connect.js';
 import { handleDeviceButton } from './tools/device-button.js';
 import { handleDisconnect } from './tools/disconnect.js';
-import { handleFileDownload } from './tools/file-download.js';
-import { handleFileUpload } from './tools/file-upload.js';
 import { handleGetScreenSize } from './tools/get-screen-size.js';
 import { handleMouseClick } from './tools/mouse-click.js';
 import { handleMouseDrag } from './tools/mouse-drag.js';
@@ -288,42 +284,6 @@ export function registerVncTools(
 		withSession(handleWaitForScreenChange),
 	);
 
-	// --- file_upload ---
-	server.tool(
-		'file_upload',
-		'Upload a base64-encoded file to the remote machine via clipboard + shell commands',
-		{
-			localBase64: z.string().describe('Base64-encoded file content'),
-			remotePath: z.string().describe('Destination file path on the remote machine'),
-			os: z.enum(['windows', 'linux']).optional().describe('Remote OS (default: windows)'),
-			session_id: sessionId,
-		},
-		withSession(handleFileUpload),
-	);
-
-	// --- file_download ---
-	server.tool(
-		'file_download',
-		'Download a file from the remote machine as base64 via clipboard + shell commands',
-		{
-			remotePath: z.string().describe('File path on the remote machine to download'),
-			os: z.enum(['windows', 'linux']).optional().describe('Remote OS (default: windows)'),
-			session_id: sessionId,
-		},
-		withSession(handleFileDownload),
-	);
-
-	// --- clipboard_write ---
-	server.tool(
-		'clipboard_write',
-		"Send text to the remote machine's clipboard (UTF-8 with Extended Clipboard, Latin-1 fallback)",
-		{
-			text: z.string().describe('Text to place on the remote clipboard'),
-			session_id: sessionId,
-		},
-		withSession(handleClipboardWrite),
-	);
-
 	// --- device_button ---
 	server.tool(
 		'device_button',
@@ -333,15 +293,5 @@ export function registerVncTools(
 			session_id: sessionId,
 		},
 		withSession(handleDeviceButton),
-	);
-
-	// --- clipboard_read ---
-	server.tool(
-		'clipboard_read',
-		'Read the last clipboard text received from the remote machine',
-		{
-			session_id: sessionId,
-		},
-		withSession(handleClipboardRead),
 	);
 }

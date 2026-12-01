@@ -12,7 +12,7 @@ Official [Threat.Zone](https://threat.zone) Model Context Protocol server. Wraps
 Use this MCP server when an agent needs to:
 - Submit files or URLs to Threat.Zone for static, sandbox, CDR, URL, or open-in-browser analysis
 - Read submission verdicts, indicators, IoCs, network traffic, MITRE ATT&CK mappings, dropped artifacts, YARA hits, or signatures
-- Drive the live sandbox VM (screenshot, mouse, keyboard, clipboard, file transfer) during dynamic analysis
+- Drive the live sandbox VM (screenshot, mouse, keyboard) during dynamic analysis
 - Download original samples, PCAPs, generated YARA rules, HTML reports, or dropped-file artifacts
 </use_case>
 
@@ -30,7 +30,7 @@ Use this MCP server when an agent needs to:
 ## Features
 
 - **48 API tools** wrapping the full [Threat.Zone Public API](https://app.threat.zone/public-api/guide) — full read + write surface
-- **16 VNC computer-use tools** — screenshot, keyboard, mouse, clipboard, file transfer, all driving the live sandbox VM during dynamic analysis
+- **12 VNC computer-use tools** — screenshot, keyboard, mouse, all driving the live sandbox VM during dynamic analysis
 - **Submission connect** — pass a sandbox `submission_uuid`; the server gets the live-view link from the Public API (`GET /submissions/{uuid}/dynamic/session`) and connects over VNC websockify
 - **Multi-backend VNC** — auto-selects RFB (None / VNC-Auth), RSA-AES (RA2/RA2ne), or VeNCrypt/TLS based on server security type
 - **Streamable HTTP transport** by default — one process serves multiple agents concurrently; flip to `stdio` for single-shot CLI debugging
@@ -106,7 +106,7 @@ Use these to attach to (and detach from) a live sandbox VM. Pass the sandbox sub
 In HTTP mode (the default, and the hosted server), each live view is a separate session:
 
 1. `connect` takes only `submission_uuid` (and `api_token`). The result holds a `session_id`.
-2. Pass that `session_id` to every session tool (`screenshot`, `mouse_*`, `send_key`, `type_text`, `scroll`, `clipboard_*`, `file_*`, `wait_for_screen_change`, `get_screen_size`, `device_button`, `disconnect`). The argument is required. There is no default session.
+2. Pass that `session_id` to every session tool (`screenshot`, `mouse_*`, `send_key`, `type_text`, `scroll`, `wait_for_screen_change`, `get_screen_size`, `device_button`, `disconnect`). The argument is required. There is no default session.
 3. The server makes the `session_id` from the live-view link. You cannot choose it. A `connect` call for the same run returns the same `session_id` and uses the open connection.
 4. The connection closes after 5 minutes with no tool call, or when the network drops. The session stays: the next tool call reconnects to the same live view and then runs. A long call (for example `wait_for_screen_change`) keeps its session open.
 5. When the sandbox run ends, the reconnect fails. The tool call returns a "live view ended" error with the gateway close code, and the session is removed. If the run is still in progress, call `connect` with `submission_uuid` again.
@@ -142,14 +142,12 @@ In stdio mode, `session_id` is optional, tools use the last connected session by
 | `mouse_drag` | Drag from start to end with optional bezier curve |
 | `scroll` | Wheel scroll up/down/left/right at coordinates |
 
-### VNC: clipboard & file transfer
+### VNC: files
 
-| Tool | Description |
-|---|---|
-| `clipboard_write` | Send text to remote clipboard (UTF-8 with Extended Clipboard, Latin-1 fallback) |
-| `clipboard_read` | Read the last clipboard text received from the remote |
-| `file_upload` | Upload a base64 file to the remote (Windows PowerShell or Linux bash + xclip) |
-| `file_download` | Download a remote file as base64 (Windows or Linux) |
+The live view has no clipboard and no file path into or out of the sandbox VM: only keyboard and mouse input reach it during the run.
+
+- To put a file in the VM, submit it with `tz_submit_sandbox` before the run. For more than one file, submit an archive and set `entrypoint`.
+- To get files that the run writes, wait for the run to end, list them with `tz_submission_artifacts`, and download them with `tz_download_artifact`.
 
 ### VNC: Android-only
 

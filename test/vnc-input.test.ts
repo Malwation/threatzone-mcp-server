@@ -72,12 +72,6 @@ class RecordingClient implements RemoteSession {
 	sendDeviceButton(): void {
 		// Not used by these tests.
 	}
-	updateClipboard(): void {
-		// Not used by these tests.
-	}
-	getClipboard(): string | null {
-		return null;
-	}
 	requestFramebufferUpdate(): void {
 		// The fake has no server to ask.
 	}

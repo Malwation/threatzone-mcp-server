@@ -30,7 +30,6 @@ export interface RfbBackend extends EventEmitter {
 	requestUpdate(incremental: boolean, x: number, y: number, w: number, h: number): void;
 	keyEvent(keysym: number, down: number): void;
 	pointerEvent(x: number, y: number, buttonMask: number): void;
-	clientCutText(text: string): void;
 	end(): void;
 }
 
@@ -61,11 +60,7 @@ export function createRfb2Backend(options: Rfb2ConnectOptions): RfbBackend {
 	// instance properties set during ServerInit, plus the EventEmitter
 	// methods. Cast is safe because the shape matches after 'connect'.
 
-	// Bridge rfb2's updateClipboard to our clientCutText interface
 	const backend = client as unknown as RfbBackend;
-	backend.clientCutText = (
-		client as unknown as { updateClipboard(text: string): void }
-	).updateClipboard.bind(client);
 	Object.defineProperty(backend, 'desktopName', { get: () => client.title ?? '' });
 	return backend;
 }

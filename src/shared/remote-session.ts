@@ -27,8 +27,8 @@ export interface RemoteSessionConfig {
 /**
  * Common surface implemented by VncClient and RtcClient. Tool handlers consume
  * sessions via this interface so they don't need to know which transport is
- * active. Methods that only apply to one transport (clipboard on RTC,
- * device_button on VNC) throw UnsupportedOnTransportError on the other side.
+ * active. Methods that only apply to one transport (device_button on RTC)
+ * throw UnsupportedOnTransportError on the other side.
  */
 export interface RemoteSession {
 	readonly transport: RemoteTransport;
@@ -54,9 +54,6 @@ export interface RemoteSession {
 	sendKey(keysym: number, down: boolean): void;
 	sendPointer(x: number, y: number, buttonMask: number): void;
 	sendDeviceButton(button: DeviceButton): void;
-
-	updateClipboard(text: string): void;
-	getClipboard(): string | null;
 
 	requestFramebufferUpdate(incremental: boolean): void;
 }

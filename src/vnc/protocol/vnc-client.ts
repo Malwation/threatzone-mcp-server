@@ -40,7 +40,6 @@ export class VncClient implements RemoteSession {
 	private framebuffer: Framebuffer | null = null;
 	private connectTimeout: number;
 	private screenshotTimeout: number;
-	private lastClipboardText: string | null = null;
 	private closeListeners: (() => void)[] = [];
 
 	readonly transport: RemoteTransport = 'vnc';
@@ -256,10 +255,6 @@ export class VncClient implements RemoteSession {
 			this.framebuffer?.resize(rect.width, rect.height);
 		});
 
-		cli.on('clipboard', (text: string) => {
-			this.lastClipboardText = text;
-		});
-
 		cli.on('error', (err: string | Error) => {
 			if (this.state !== 'connecting') {
 				this.state = 'error';
@@ -291,17 +286,6 @@ export class VncClient implements RemoteSession {
 		this.state = 'disconnected';
 		this.framebuffer = null;
 		this.screenSize = null;
-		this.lastClipboardText = null;
-	}
-
-	updateClipboard(text: string): void {
-		const { client } = this.ensureConnected();
-		client.clientCutText(text);
-	}
-
-	getClipboard(): string | null {
-		this.ensureConnected();
-		return this.lastClipboardText;
 	}
 
 	async screenshot(

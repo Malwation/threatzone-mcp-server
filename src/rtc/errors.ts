@@ -23,9 +23,8 @@ export class RtcSignalingError extends RtcError {
 
 /**
  * Thrown when a tool calls a method that doesn't apply to the active session's
- * transport — e.g. clipboard_read on an RTC session, or device_button on a VNC
- * session. The browser RTCSession likewise has no clipboard/file support, and
- * VNC has no notion of Android device buttons.
+ * transport — e.g. device_button on a VNC session: VNC has no notion of
+ * Android device buttons.
  */
 export class UnsupportedOnTransportError extends RtcError {
 	constructor(transport: string, op: string) {

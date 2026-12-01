@@ -39,11 +39,7 @@ const SESSION_TOOLS = [
 	'scroll',
 	'get_screen_size',
 	'wait_for_screen_change',
-	'file_upload',
-	'file_download',
-	'clipboard_write',
 	'device_button',
-	'clipboard_read',
 ];
 
 /** Stands in for VncClient: records dials, pointer events and disconnects. */
@@ -100,12 +96,6 @@ class FakeClient implements RemoteSession {
 	}
 	sendDeviceButton(): void {
 		// Not used by these tests.
-	}
-	updateClipboard(): void {
-		// Not used by these tests.
-	}
-	getClipboard(): string | null {
-		return null;
 	}
 	requestFramebufferUpdate(): void {
 		// Not used by these tests.
