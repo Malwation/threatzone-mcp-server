@@ -246,7 +246,7 @@ test('wait_for_screen_change: reports a change and where it is', async () => {
 
 /** RFB 3.8 server with security None and the ServerInit name of the Windows sandbox QEMU. */
 test('VncClient: reads the QEMU desktop name and sends Shift for @ over RFB', async () => {
-	const name = Buffer.from('QEMU (ee7d37d3-646f-4d5b-bdb1-7052a35daecb)');
+	const name = Buffer.from('QEMU (00000000-0000-4000-8000-000000000001)');
 	const init = Buffer.alloc(24 + name.length);
 	init.writeUInt16BE(800, 0);
 	init.writeUInt16BE(600, 2);
