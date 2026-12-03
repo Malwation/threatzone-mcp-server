@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { ToolContext } from '../shared/tool-context.js';
-import { errorResult } from './errors.js';
+import { errorResult, VncError } from './errors.js';
 import type { SessionManager } from './protocol/session-manager.js';
 import { handleConnect } from './tools/connect.js';
 import { handleDisconnect } from './tools/disconnect.js';
@@ -64,6 +64,20 @@ const httpSessionId = z
 		'Session ID returned by connect (required). If the connection closed, this call reconnects first. After the run ends, the call returns a "live view ended" error.',
 	);
 
+/**
+ * HTTP mode: the longest a call may block on its own delays. A proxy in front of the hosted server
+ * ends a request after about 100 s; this limit plus a reconnect (10 s) and a reference frame (5 s)
+ * stays under 90 s.
+ */
+export const HTTP_CALL_LIMIT_MS = 60_000;
+
+interface SessionToolOptions<A> {
+	/** After a reconnect during the call, run it again. Only for calls that send no input. */
+	retry?: boolean;
+	/** HTTP mode: the time the call spends on its own delays. Over HTTP_CALL_LIMIT_MS it is rejected. */
+	durationMs?: (args: A) => number;
+}
+
 export function registerVncTools(
 	server: McpServer,
 	ctx: ToolContext,
@@ -77,17 +91,33 @@ export function registerVncTools(
 	// The handler gets the ID that run resolved, so the stdio default is resolved only once.
 	const withSession =
 		<A extends { session_id?: string }>(
-			handler: (args: A, sessions: SessionManager) => CallToolResult | Promise<CallToolResult>,
+			handler: (
+				args: A,
+				sessions: SessionManager,
+				startedAt: number,
+			) => CallToolResult | Promise<CallToolResult>,
+			options: SessionToolOptions<A> = {},
 		) =>
 		async (args: A): Promise<CallToolResult> => {
+			const startedAt = Date.now();
 			try {
-				return await sessionManager.run(args.session_id, (_client, id) =>
-					handler({ ...args, session_id: id }, sessionManager),
+				const needMs = http ? options.durationMs?.(args) : undefined;
+				if (needMs !== undefined && needMs > HTTP_CALL_LIMIT_MS) {
+					throw new VncError(
+						`This call would take about ${Math.ceil(needMs / 1000)} s. In HTTP mode one call must end within ${HTTP_CALL_LIMIT_MS / 1000} s: split it into shorter calls.`,
+						'CALL_TOO_LONG',
+					);
+				}
+				return await sessionManager.run(
+					args.session_id,
+					(_client, id) => handler({ ...args, session_id: id }, sessionManager, startedAt),
+					{ retry: options.retry },
 				);
 			} catch (err) {
 				return errorResult(err);
 			}
 		};
+	const httpMaxMs = (schema: z.ZodNumber) => (http ? schema.max(HTTP_CALL_LIMIT_MS) : schema);
 
 	// --- connect ---
 	server.tool(
@@ -146,7 +176,7 @@ export function registerVncTools(
 				.optional()
 				.describe('Capture a specific region (full screen if omitted)'),
 		},
-		withSession(handleScreenshot),
+		withSession(handleScreenshot, { retry: true }),
 	);
 
 	// --- send_key ---
@@ -168,16 +198,17 @@ export function registerVncTools(
 	// --- type_text ---
 	server.tool(
 		'type_text',
-		'Type text character by character on a US keyboard layout. Shifted characters (A-Z and ~!@#$%^&*()_+{}|:"<>?) are typed with Shift. A newline (\\n or \\r\\n) presses Return and \\t presses Tab. On QEMU live views (Windows sandboxes) only ASCII can be typed: text with other characters returns an error and types nothing.',
+		`Type text character by character on a US keyboard layout. Shifted characters (A-Z and ~!@#$%^&*()_+{}|:"<>?) are typed with Shift. A newline (\\n or \\r\\n) presses Return and \\t presses Tab. On QEMU live views (Windows sandboxes) only ASCII can be typed: text with other characters returns an error and types nothing.${http ? ` One call types for at most ${HTTP_CALL_LIMIT_MS / 1000} s (characters x delay_ms): split longer text into more calls.` : ''}`,
 		{
 			text: z.string().describe('Text to type'),
-			delay_ms: z.coerce
-				.number()
+			delay_ms: httpMaxMs(z.coerce.number())
 				.optional()
 				.describe('Delay between keystrokes in ms (default: 12)'),
 			session_id: sessionId,
 		},
-		withSession(handleTypeText),
+		withSession(handleTypeText, {
+			durationMs: (args) => [...args.text].length * (args.delay_ms ?? 12),
+		}),
 	);
 
 	// --- mouse_click ---
@@ -212,7 +243,7 @@ export function registerVncTools(
 	// --- mouse_drag ---
 	server.tool(
 		'mouse_drag',
-		'Drag the mouse from one position to another with button held. Supports bezier curves via controlPoints. Start and end must be on the screen; steps that a control point pulls off the screen stop at the edge.',
+		`Drag the mouse from one position to another with button held. Supports bezier curves via controlPoints. Start and end must be on the screen; steps that a control point pulls off the screen stop at the edge.${http ? ` One call drags for at most ${HTTP_CALL_LIMIT_MS / 1000} s (steps x delay_ms).` : ''}`,
 		{
 			startX: z.coerce.number().describe('Starting X coordinate'),
 			startY: z.coerce.number().describe('Starting Y coordinate'),
@@ -226,14 +257,18 @@ export function registerVncTools(
 				.number()
 				.optional()
 				.describe('Interpolation steps along the path (default: 10)'),
-			delay_ms: z.coerce.number().optional().describe('Delay between steps in ms (default: 5)'),
+			delay_ms: httpMaxMs(z.coerce.number())
+				.optional()
+				.describe('Delay between steps in ms (default: 5)'),
 			controlPoints: z
 				.array(z.object({ x: z.coerce.number(), y: z.coerce.number() }))
 				.optional()
 				.describe('Bezier control points for curved paths. 0=linear, 1=quadratic, 2=cubic'),
 			session_id: sessionId,
 		},
-		withSession(handleMouseDrag),
+		withSession(handleMouseDrag, {
+			durationMs: (args) => (args.steps ?? 10) * (args.delay_ms ?? 5),
+		}),
 	);
 
 	// --- scroll ---
@@ -257,18 +292,19 @@ export function registerVncTools(
 		{
 			session_id: sessionId,
 		},
-		withSession(handleGetScreenSize),
+		withSession(handleGetScreenSize, { retry: true }),
 	);
 
 	// --- wait_for_screen_change ---
 	server.tool(
 		'wait_for_screen_change',
-		'Wait until the screen changes after this call starts, or until timeout_ms. The timeout covers the whole call, including the reference frame. Changes made before the call (or while it reads the reference frame, about 1 s on a 1920x1080 VNC screen) are not reported. The result names the changed area; a blinking text cursor counts as a change, so pass `region` to watch one part of the screen.',
+		`Wait until the screen changes after this call starts, or until timeout_ms. The timeout covers the whole call, including the reference frame. Changes made before the call (or while it reads the reference frame, about 1 s on a 1920x1080 VNC screen) are not reported. The result names the changed area; a blinking text cursor counts as a change, so pass \`region\` to watch one part of the screen.${http ? ` timeout_ms is at most ${HTTP_CALL_LIMIT_MS}: to wait longer, call again.` : ''}`,
 		{
-			timeout_ms: z.coerce
-				.number()
+			timeout_ms: httpMaxMs(z.coerce.number())
 				.optional()
-				.describe('Maximum time of the whole call in ms (default: 5000)'),
+				.describe(
+					`Maximum time of the whole call in ms (default: 5000${http ? `, max ${HTTP_CALL_LIMIT_MS}` : ''})`,
+				),
 			region: z
 				.object({
 					x: z.coerce.number(),
@@ -280,6 +316,6 @@ export function registerVncTools(
 				.describe('Watch only a specific screen region'),
 			session_id: sessionId,
 		},
-		withSession(handleWaitForScreenChange),
+		withSession(handleWaitForScreenChange, { retry: true }),
 	);
 }

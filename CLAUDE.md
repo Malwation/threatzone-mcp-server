@@ -35,6 +35,8 @@ Each feature domain lives in its own directory under `src/` and exports a `regis
 
 - A closed entry is dialed again before the call. Concurrent calls share one dial (`entry.redial`).
 - A failed redial removes the entry and throws `LiveViewEndedError` with the redacted dial error (it holds the gateway close code, for example `code 4401`).
+- If the socket closes while `fn` runs and `fn` throws, `run` dials once more in the same call (a run that ended gives `LiveViewEndedError` there, not "not connected"). After a successful dial, tools registered with `retry: true` (`screenshot`, `get_screen_size`, `wait_for_screen_change`) run again; the others throw `ConnectionLostError` (`CONNECTION_LOST`), because their input can have reached the VM in part. Calls still running on an entry that a failed redial removed get the same `LiveViewEndedError` (`entry.ended`).
+- HTTP mode: `HTTP_CALL_LIMIT_MS` (60 s, `register.ts`) caps `wait_for_screen_change.timeout_ms` and the `delay_ms` arguments in the schema, and `durationMs` rejects `type_text` and `mouse_drag` calls whose delays add up to more. With a reconnect and a reference frame, one call stays under 90 s, below the hosted proxy timeout.
 - `run` counts calls in flight. The idle timer never closes a busy entry, and it restarts when the call ends.
 - An entry is removed on a failed redial, on `disconnect`, on shutdown, and after `SESSION_STALE_TIMEOUT_MS` (30 minutes) closed and unused. Timers are `unref()`ed.
 

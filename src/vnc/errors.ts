@@ -49,6 +49,17 @@ export class LiveViewEndedError extends VncError {
 	}
 }
 
+/** The connection closed during a call that sends input, and a new connection is open now. */
+export class ConnectionLostError extends VncError {
+	constructor() {
+		super(
+			'The live-view connection closed during this call and is open again. The input may have reached the VM only in part: take a screenshot to check the screen, then call the tool again if needed.',
+			'CONNECTION_LOST',
+		);
+		this.name = 'ConnectionLostError';
+	}
+}
+
 export class TimeoutError extends VncError {
 	constructor(operation: string, timeoutMs: number) {
 		super(`${operation} timed out after ${timeoutMs}ms`, 'TIMEOUT');
