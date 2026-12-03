@@ -2,9 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=TXloMmiu1Sk"><img src="https://img.youtube.com/vi/TXloMmiu1Sk/maxresdefault.jpg" alt="Threat.Zone MCP demo video: an AI agent submits a sample, drives the live sandbox VM, and reads the verdict" width="800" /></a>
-</p>
+https://github.com/user-attachments/assets/ebcbba37-e8a8-4108-8d33-a89cc581fa67
 
 <p align="center"><a href="https://www.youtube.com/watch?v=TXloMmiu1Sk">▶ Watch the demo on YouTube</a></p>
 
