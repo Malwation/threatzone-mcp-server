@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { RemoteSession } from '../../shared/remote-session.js';
 import type { TransportMode } from '../../shared/tool-context.js';
-import { LiveViewEndedError, SessionNotFoundError } from '../errors.js';
+import { ConnectionLostError, LiveViewEndedError, SessionNotFoundError } from '../errors.js';
 import type { SessionInfo, VncSessionConfig } from './protocol-types.js';
 import { redactMessage } from './redact.js';
 import { VncClient } from './vnc-client.js';
@@ -38,6 +38,8 @@ interface SessionEntry {
 	inFlight: number;
 	timer: NodeJS.Timeout | undefined;
 	redial: Promise<RemoteSession> | undefined;
+	/** The error of the failed redial that removed this entry: calls still running on it return it. */
+	ended: LiveViewEndedError | undefined;
 }
 
 export interface DialOrigin {
@@ -128,6 +130,7 @@ export class SessionManager {
 			inFlight: 0,
 			timer: undefined,
 			redial: undefined,
+			ended: undefined,
 		};
 		this.sessions.set(id, entry);
 		this.defaultSessionId = id;
@@ -139,10 +142,16 @@ export class SessionManager {
 	 * Runs one tool call on a session. A closed connection is dialed again first (one dial shared
 	 * by concurrent calls). The idle timeout never closes a session while a call runs on it.
 	 * `fn` gets the resolved session ID, so a call without one stays on the session resolved here.
+	 *
+	 * If the connection closes while `fn` runs and `fn` fails, the call dials the stored link once.
+	 * A refused dial returns LIVE_VIEW_ENDED (the run ended). A successful dial runs `fn` again when
+	 * `retry` is set (calls that only read the screen); other calls return CONNECTION_LOST, because
+	 * their input may have reached the VM in part.
 	 */
 	async run<T>(
 		sessionId: string | undefined,
 		fn: (client: RemoteSession, id: string) => T | Promise<T>,
+		options: { retry?: boolean } = {},
 	): Promise<T> {
 		const id = this.resolveId(sessionId);
 		const entry = this.sessions.get(id);
@@ -152,7 +161,14 @@ export class SessionManager {
 		try {
 			const client = this.isLive(entry) ? entry.client : await this.redialForCall(id, entry);
 			this.touch(id, entry);
-			return await fn(client, id);
+			try {
+				return await fn(client, id);
+			} catch (err) {
+				if (entry.client === client && this.isLive(entry)) throw err;
+				const next = await this.redialForCall(id, entry);
+				if (!options.retry) throw new ConnectionLostError();
+				return await fn(next, id);
+			}
 		} finally {
 			entry.inFlight--;
 			if (this.sessions.get(id) === entry) this.touch(id, entry);
@@ -219,17 +235,21 @@ export class SessionManager {
 		return entry.redial;
 	}
 
+	/** Dials the stored link of a closed entry. A refused dial removes the entry: LIVE_VIEW_ENDED. */
 	private async redialForCall(id: string, entry: SessionEntry): Promise<RemoteSession> {
+		if (this.sessions.get(id) !== entry) throw entry.ended ?? this.notFound(id);
+		if (this.isLive(entry)) return entry.client;
 		try {
 			return await this.redial(id, entry);
 		} catch (err) {
 			if (err instanceof SessionNotFoundError) throw err;
 			const message = err instanceof Error ? err.message : String(err);
 			const url = entry.config.wsUrl;
-			throw new LiveViewEndedError(
+			entry.ended ??= new LiveViewEndedError(
 				url ? redactMessage(message, url) : message,
 				entry.fromSubmission,
 			);
+			throw entry.ended;
 		}
 	}
 

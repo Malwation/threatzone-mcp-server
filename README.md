@@ -2,9 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<p align="center">
-  <img src="docs/tz-gif.gif" alt="Threat.Zone MCP server walkthrough — submitting a sample, reading the verdict, and driving the live sandbox VM" />
-</p>
+https://github.com/user-attachments/assets/ebcbba37-e8a8-4108-8d33-a89cc581fa67
+
+<p align="center"><a href="https://www.youtube.com/watch?v=TXloMmiu1Sk">▶ Watch the demo on YouTube</a></p>
 
 Official [Threat.Zone](https://threat.zone) Model Context Protocol server. Wraps the Threat.Zone malware-analysis platform — submission, reporting, and IOCs — and adds VNC computer-use against the live sandbox VM, so an agent can drive a detonation interactively while the analysis is running.
 
@@ -109,7 +109,9 @@ In HTTP mode (the default, and the hosted server), each live view is a separate 
 3. The server makes the `session_id` from the live-view link. You cannot choose it. A `connect` call for the same run returns the same `session_id` and uses the open connection.
 4. The connection closes after 5 minutes with no tool call, or when the network drops. The session stays: the next tool call reconnects to the same live view and then runs. A long call (for example `wait_for_screen_change`) keeps its session open.
 5. When the sandbox run ends, the reconnect fails. The tool call returns a "live view ended" error with the gateway close code, and the session is removed. If the run is still in progress, call `connect` with `submission_uuid` again.
-6. A tool call with an unknown or removed `session_id` returns "Session not found or ended".
+6. If the connection closes while a call runs, that call dials the live view again at once. A failed dial returns the "live view ended" error. After a successful dial, `screenshot`, `get_screen_size` and `wait_for_screen_change` run again (the wait keeps its first deadline). Calls that send input return a "connection closed during this call" error instead, because part of the input can have reached the VM: take a screenshot, then call again if needed.
+7. A tool call with an unknown or removed `session_id` returns "Session not found or ended".
+8. One call must end before the proxy timeout of the hosted server. `wait_for_screen_change` takes `timeout_ms` up to 60000, and `type_text` (characters × `delay_ms`) and `mouse_drag` (`steps` × `delay_ms`) must fit in 60 s. For a longer wait or text, make more calls. stdio mode has no such limit.
 
 In stdio mode, `session_id` is optional, tools use the last connected session by default, and `connect` also accepts the raw URL inputs below. Reconnect works the same way in stdio mode. A call without `session_id` reconnects the default session. It never moves to another session, and only `disconnect` changes the default. For a session opened with `url` or `ws_url`, the "live view ended" error tells you to call `connect` again. Both modes remove a closed session after 30 minutes with no tool call.
 </important_notes>

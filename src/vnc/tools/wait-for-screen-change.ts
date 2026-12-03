@@ -31,13 +31,14 @@ function changedBox(a: Buffer, b: Buffer, width: number): Region | null {
 	return maxX < 0 ? null : { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
+/** `start`: when the tool call began. A retry after a reconnect keeps the first deadline. */
 export async function handleWaitForScreenChange(
 	args: WaitForScreenChangeArgs,
 	sessionManager: SessionManager,
+	start = Date.now(),
 ): Promise<CallToolResult> {
 	const client = sessionManager.getSession(args.session_id);
 	const timeout = args.timeout_ms ?? 5000;
-	const start = Date.now();
 	const deadline = start + timeout;
 
 	// The reference is a fresh full frame, so the wait counts it and sees only later changes.
