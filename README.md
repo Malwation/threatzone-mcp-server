@@ -3,8 +3,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <p align="center">
-  <img src="docs/tz-gif.gif" alt="Threat.Zone MCP server walkthrough — submitting a sample, reading the verdict, and driving the live sandbox VM" />
+  <a href="https://www.youtube.com/watch?v=TXloMmiu1Sk"><img src="https://img.youtube.com/vi/TXloMmiu1Sk/maxresdefault.jpg" alt="Threat.Zone MCP demo video: an AI agent submits a sample, drives the live sandbox VM, and reads the verdict" width="800" /></a>
 </p>
+
+<p align="center"><a href="https://www.youtube.com/watch?v=TXloMmiu1Sk">▶ Watch the demo on YouTube</a></p>
 
 Official [Threat.Zone](https://threat.zone) Model Context Protocol server. Wraps the Threat.Zone malware-analysis platform — submission, reporting, and IOCs — and adds VNC computer-use against the live sandbox VM, so an agent can drive a detonation interactively while the analysis is running.
 
