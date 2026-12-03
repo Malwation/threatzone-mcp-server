@@ -50,7 +50,7 @@ function fullFrame(): Buffer {
 /**
  * The live-view gateway. `accept`: RFB 3.8, security None; it answers a full (non-incremental) update
  * request and stays silent on incremental ones, like an idle QEMU. `refuse`: after the run ends, the
- * gateway accepts the WebSocket and closes it with 4502, as staging does.
+ * gateway accepts the WebSocket and closes it with 4502, as the live-view gateway does after the VM stops.
  */
 let mode: 'accept' | 'refuse' = 'accept';
 let upgrades = 0;
