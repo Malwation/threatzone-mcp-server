@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { apiRequest } from '../../api/client.js';
 import { apiErrorResult, ConflictError } from '../../api/errors.js';
+import { apiPath } from '../../api/path.js';
 import type { RemoteSession } from '../../shared/remote-session.js';
 import type { ToolContext } from '../../shared/tool-context.js';
 import { ConnectionError } from '../errors.js';
@@ -19,10 +20,11 @@ export interface ConnectArgs {
 
 /** Response of `GET /submissions/{uuid}/dynamic/session` (Public API). */
 interface DynamicSessionResponse {
-	state: 'running' | 'unavailable';
+	state: string;
 	vncAvailable: boolean;
 	link: string | null;
-	expiresAt: number | null;
+	expiresAt: string | null;
+	remainingSeconds: number | null;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,13 +124,13 @@ async function connectSubmission(
 	let session: DynamicSessionResponse;
 	try {
 		session = (await apiRequest({
-			path: `/submissions/${encodeURIComponent(uuid)}/dynamic/session`,
+			path: apiPath`/submissions/${uuid}/dynamic/session`,
 			apiToken: args.api_token,
 		})) as DynamicSessionResponse;
 	} catch (err) {
 		if (err instanceof ConflictError) {
 			return errorText(
-				`[${err.code}] submission ${uuid} is a URL analysis. The connect tool does not support URL-analysis live sessions yet (they need VNC password auth).`,
+				`[${err.code}] ${err.message} The connect tool supports only the live view of a sandbox run. A URL submission has an interactive browser session instead.`,
 			);
 		}
 		return apiErrorResult(err);
@@ -158,10 +160,11 @@ async function connectSubmission(
 					shared: false,
 					fromSubmission: true,
 				});
-	if (session.expiresAt !== null && !result.isError) {
+	const expiry = session.expiresAt === null ? undefined : new Date(session.expiresAt);
+	if (expiry !== undefined && !Number.isNaN(expiry.getTime()) && !result.isError) {
 		result.content.push({
 			type: 'text',
-			text: `Live view expires at ${new Date(session.expiresAt).toISOString()}.`,
+			text: `Live view expires at ${expiry.toISOString()}.`,
 		});
 	}
 	return result;

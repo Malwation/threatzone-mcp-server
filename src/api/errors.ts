@@ -23,26 +23,23 @@ export class UnauthorizedError extends ApiError {
 	}
 }
 
-// HTTP 403 — SUBMISSION_PRIVATE or module not on plan
 export class ForbiddenError extends ApiError {
-	constructor(message: string, code = 'FORBIDDEN') {
-		super(message, code, 403);
+	constructor(message: string, code = 'FORBIDDEN', details?: unknown) {
+		super(message, code, 403, details);
 		this.name = 'ForbiddenError';
 	}
 }
 
-// HTTP 404 — SUBMISSION_NOT_FOUND, SAMPLE_NOT_AVAILABLE, ARTIFACT_NOT_FOUND, MEDIA_NOT_FOUND, etc.
 export class NotFoundError extends ApiError {
-	constructor(message: string, code = 'NOT_FOUND') {
-		super(message, code, 404);
+	constructor(message: string, code = 'NOT_FOUND', details?: unknown) {
+		super(message, code, 404, details);
 		this.name = 'NotFoundError';
 	}
 }
 
-// HTTP 400 — INVALID_UUID, INVALID_QUERY_PARAM
 export class BadRequestError extends ApiError {
-	constructor(message: string, code = 'BAD_REQUEST') {
-		super(message, code, 400);
+	constructor(message: string, code = 'BAD_REQUEST', details?: unknown) {
+		super(message, code, 400, details);
 		this.name = 'BadRequestError';
 	}
 }
@@ -57,32 +54,36 @@ export class ConflictError extends ApiError {
 
 // HTTP 422 — validation failures on POST bodies
 export class UnprocessableError extends ApiError {
-	constructor(message: string) {
-		super(message, 'INVALID_QUERY_PARAM', 422);
+	constructor(message: string, code = 'UNPROCESSABLE_ENTITY', details?: unknown) {
+		super(message, code, 422, details);
 		this.name = 'UnprocessableError';
 	}
 }
 
 // HTTP 429 — RATE_LIMIT_EXCEEDED, SUBMISSION_LIMIT_EXCEEDED
 export class RateLimitError extends ApiError {
-	constructor(message: string, code = 'RATE_LIMIT_EXCEEDED') {
-		super(message, code, 429);
+	constructor(message: string, code = 'RATE_LIMIT_EXCEEDED', details?: unknown) {
+		super(message, code, 429, details);
 		this.name = 'RateLimitError';
 	}
 }
 
 // HTTP 500 / generic server error
 export class InternalApiError extends ApiError {
-	constructor(message: string) {
-		super(message, 'INTERNAL_ERROR', 500);
+	constructor(message: string, code = 'INTERNAL_ERROR', statusCode = 500, details?: unknown) {
+		super(message, code, statusCode, details);
 		this.name = 'InternalApiError';
 	}
 }
 
 export function apiErrorResult(err: unknown): CallToolResult {
 	if (err instanceof ApiError) {
+		const detailsLine =
+			err.details === undefined || err.details === null
+				? ''
+				: `\nDetails: ${JSON.stringify(err.details)}`;
 		return {
-			content: [{ type: 'text', text: `Error [${err.code}]: ${err.message}` }],
+			content: [{ type: 'text', text: `Error [${err.code}]: ${err.message}${detailsLine}` }],
 			isError: true,
 		};
 	}

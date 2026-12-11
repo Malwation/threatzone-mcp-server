@@ -3,10 +3,22 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { type ZodRawShape, z } from 'zod';
 import type { ToolContext } from '../../shared/tool-context.js';
-import { apiRequest, type BinaryResponse, type OversizeBinaryResponse } from '../client.js';
+import {
+	type ApiRequestOptions,
+	apiRequest,
+	type BinaryResponse,
+	type OversizeBinaryResponse,
+} from '../client.js';
 import { apiErrorResult } from '../errors.js';
+import { apiPath } from '../path.js';
+import { oneOrMany, toList } from './one-or-many.js';
 
 const BINARY_SIZE_LIMIT = 25 * 1024 * 1024; // 25 MB
+
+const ARCHIVE_PARTS = ['raw-report', 'raw-eve', 'raw-network'] as const;
+
+const PENDING_NOTE =
+	'While the file is in generation, the API answers 202 with a JSON body that says when to call again.';
 
 const HTTP_LARGE_FILE_NOTE =
 	'Returns base64 for files up to 25 MB. For a larger file it returns the Public API download URL and a curl command that fetches it with your Threat.Zone API token.';
@@ -64,6 +76,15 @@ function inlineResult(resp: BinaryResponse): CallToolResult {
 	};
 }
 
+function pendingResult(resp: BinaryResponse): CallToolResult {
+	const raw = resp.buffer.toString('utf8');
+	try {
+		return { content: [{ type: 'text', text: JSON.stringify(JSON.parse(raw)) }] };
+	} catch {
+		return { content: [{ type: 'text', text: raw }] };
+	}
+}
+
 function shellQuote(value: string): string {
 	return `'${value.replace(/'/g, `'\\''`)}'`;
 }
@@ -97,6 +118,7 @@ export interface BinaryDownloadOptions {
 	saveTo?: string | undefined;
 	/** File name for the HTTP-mode curl command when the API sends no Content-Disposition. */
 	fallbackFilename: string;
+	query?: ApiRequestOptions['query'];
 	/** HTTP mode only: return an inline file as an MCP `image` content block instead of base64 text. */
 	asImage?: boolean;
 }
@@ -121,11 +143,13 @@ export async function handleBinaryDownload(
 	if (ctx.transportMode === 'http') {
 		const resp = await apiRequest({
 			path: opts.path,
+			query: opts.query,
 			binary: true,
 			apiToken: opts.apiToken,
 			maxBytes: BINARY_SIZE_LIMIT,
 		});
 		if ('oversize' in resp) return oversizeResult(resp, opts.fallbackFilename);
+		if (resp.status === 202) return pendingResult(resp);
 		if (opts.asImage) {
 			const mimeType = resp.contentType.startsWith('image/')
 				? resp.contentType.split(';')[0].trim()
@@ -136,7 +160,13 @@ export async function handleBinaryDownload(
 	}
 
 	const saveTo = opts.saveTo;
-	const resp = await apiRequest({ path: opts.path, binary: true, apiToken: opts.apiToken });
+	const resp = await apiRequest({
+		path: opts.path,
+		query: opts.query,
+		binary: true,
+		apiToken: opts.apiToken,
+	});
+	if (resp.status === 202) return pendingResult(resp);
 
 	if (resp.buffer.byteLength > BINARY_SIZE_LIMIT && !saveTo) {
 		return {
@@ -195,7 +225,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/download/sample`,
+					path: apiPath`/submissions/${args.uuid}/download/sample`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.uuid}.zip`,
@@ -211,8 +241,8 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		'tz_download_artifact',
 		byMode(
 			ctx,
-			'Download a specific artifact (dropped file, memory dump, etc.) by its MongoDB ObjectId. Get the artifact_id from tz_submission_artifacts. Returns base64 for files up to 25 MB; pass save_to for larger files.',
-			`Download a specific artifact (dropped file, memory dump, etc.) by its MongoDB ObjectId. Get the artifact_id from tz_submission_artifacts. ${HTTP_LARGE_FILE_NOTE}`,
+			'Download a specific artifact (dropped file, memory dump, etc.) by its MongoDB ObjectId. Get the artifact_id from tz_submission_artifacts. Returns base64 for files up to 25 MB; pass save_to for larger files. Returns a password-protected ZIP. The ZIP password is `infected`. Needs the `downloadSample` plan permission.',
+			`Download a specific artifact (dropped file, memory dump, etc.) by its MongoDB ObjectId. Get the artifact_id from tz_submission_artifacts. Returns a password-protected ZIP. The ZIP password is \`infected\`. Needs the \`downloadSample\` plan permission. ${HTTP_LARGE_FILE_NOTE}`,
 		),
 		downloadShape(ctx, {
 			uuid: z.string().describe('Submission UUID'),
@@ -222,7 +252,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/download/artifact/${args.artifact_id}`,
+					path: apiPath`/submissions/${args.uuid}/download/artifact/${args.artifact_id}`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.artifact_id}.bin`,
@@ -238,8 +268,8 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		'tz_download_pcap',
 		byMode(
 			ctx,
-			'Download the network packet capture (PCAP) from dynamic analysis. PCAPs can be very large for long analyses — recommend passing save_to with an absolute path.',
-			`Download the network packet capture (PCAP) from dynamic analysis. PCAPs can be very large for long analyses. ${HTTP_LARGE_FILE_NOTE}`,
+			'Download the network packet capture (PCAP) from dynamic analysis. PCAPs can be very large for long analyses — recommend passing save_to with an absolute path. Needs the `downloadReport` plan permission. Without it the API returns 403 PLAN_FEATURE_NOT_ALLOWED.',
+			`Download the network packet capture (PCAP) from dynamic analysis. PCAPs can be very large for long analyses. Needs the \`downloadReport\` plan permission. Without it the API returns 403 PLAN_FEATURE_NOT_ALLOWED. ${HTTP_LARGE_FILE_NOTE}`,
 		),
 		downloadShape(ctx, {
 			uuid: z.string().describe('Submission UUID'),
@@ -248,7 +278,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/download/pcap`,
+					path: apiPath`/submissions/${args.uuid}/download/pcap`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.uuid}.pcap`,
@@ -262,7 +292,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 	// --- tz_download_yara_rule ---
 	server.tool(
 		'tz_download_yara_rule',
-		'Download the auto-generated YARA rule file produced from the analysis. Small text payload — typically returned inline as base64.',
+		`Download the auto-generated YARA rule file produced from the analysis. Small text payload — typically returned inline as base64. ${PENDING_NOTE}`,
 		downloadShape(ctx, {
 			uuid: z.string().describe('Submission UUID'),
 			api_token: apiTokenSchema,
@@ -270,7 +300,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/download/yara-rule`,
+					path: apiPath`/submissions/${args.uuid}/download/yara-rule`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.uuid}.yar`,
@@ -286,8 +316,8 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		'tz_download_html_report',
 		byMode(
 			ctx,
-			'Download the full HTML analysis report (rendered, ready to share). Useful for archival or human review.',
-			`Download the full HTML analysis report (rendered, ready to share). Useful for archival or human review. ${HTTP_LARGE_FILE_NOTE}`,
+			'Download the full HTML analysis report (rendered, ready to share). Useful for archival or human review. Needs the `htmlReport` plan permission.',
+			`Download the full HTML analysis report (rendered, ready to share). Useful for archival or human review. Needs the \`htmlReport\` plan permission. ${HTTP_LARGE_FILE_NOTE}`,
 		),
 		downloadShape(ctx, {
 			uuid: z.string().describe('Submission UUID'),
@@ -296,7 +326,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/download/html-report`,
+					path: apiPath`/submissions/${args.uuid}/download/html-report`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.uuid}.html`,
@@ -322,7 +352,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/download/cdr`,
+					path: apiPath`/submissions/${args.uuid}/download/cdr`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.uuid}-cdr.bin`,
@@ -339,8 +369,8 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		'tz_download_screenshot',
 		byMode(
 			ctx,
-			'Download the URL analysis screenshot as PNG. Returns 409 URL_ANALYSIS_REPORT_UNAVAILABLE for non-URL submissions. For sandbox/open-in-browser media (multiple screenshots/videos), use tz_download_media instead.',
-			'Download the URL analysis screenshot as PNG, returned inline as an image. Returns 409 URL_ANALYSIS_REPORT_UNAVAILABLE for non-URL submissions. For sandbox/open-in-browser media (multiple screenshots/videos), use tz_download_media instead.',
+			'Download the first screenshot of the URL analysis as PNG. A submission without a URL analysis report returns 404 NOT_FOUND. For every frame and the session recording, use tz_submission_media_list and tz_download_media.',
+			'Download the first screenshot of the URL analysis as PNG, returned inline as an image. A submission without a URL analysis report returns 404 NOT_FOUND. For every frame and the session recording, use tz_submission_media_list and tz_download_media.',
 		),
 		downloadShape(ctx, {
 			uuid: z.string().describe('Submission UUID'),
@@ -349,7 +379,7 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/screenshot`,
+					path: apiPath`/submissions/${args.uuid}/screenshot`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.uuid}.png`,
@@ -366,21 +396,51 @@ export function registerDownloadTools(server: McpServer, ctx: ToolContext): void
 		'tz_download_media',
 		byMode(
 			ctx,
-			'Download a specific media file (screenshot or video clip) captured during dynamic analysis by its file_id. Get the file_id from tz_submission_media_list. Returns base64 for files up to 25 MB; pass save_to for larger files.',
-			`Download a specific media file (screenshot or video clip) captured during dynamic analysis by its file_id. Get the file_id from tz_submission_media_list. ${HTTP_LARGE_FILE_NOTE}`,
+			'Download a specific media file (screenshot, video or session recording) by its file_id. Get the file_id from tz_submission_media_list. Returns base64 for files up to 25 MB; pass save_to for larger files.',
+			`Download a specific media file (screenshot, video or session recording) by its file_id. Get the file_id from tz_submission_media_list. ${HTTP_LARGE_FILE_NOTE}`,
 		),
 		downloadShape(ctx, {
 			uuid: z.string().describe('Submission UUID'),
-			file_id: z.string().describe('Media file ID from tz_submission_media_list'),
+			file_id: z.string().describe('Media `id` from tz_submission_media_list (not `name`).'),
 			api_token: apiTokenSchema,
 		}),
 		async (args): Promise<CallToolResult> => {
 			try {
 				return await handleBinaryDownload(ctx, {
-					path: `/submissions/${args.uuid}/media/${args.file_id}`,
+					path: apiPath`/submissions/${args.uuid}/media/${args.file_id}`,
 					apiToken: args.api_token,
 					saveTo: args.save_to,
 					fallbackFilename: `${args.file_id}.bin`,
+				});
+			} catch (err) {
+				return apiErrorResult(err);
+			}
+		},
+	);
+
+	// --- tz_download_archive ---
+	server.tool(
+		'tz_download_archive',
+		byMode(
+			ctx,
+			`Download raw files of the dynamic analysis in one ZIP archive, without a password. \`parts\` selects the files: \`raw-report\` is the sandbox report in JSON (report_v2.json), \`raw-eve\` is the Suricata events (eve.json), \`raw-network\` is the connections, DNS queries and HTTP requests of the run (network.json). Needs the \`downloadReport\` plan permission. A part without a file returns 404 NOT_FOUND, and \`details.missing\` lists the parts. Returns base64 for files up to 25 MB; pass save_to for larger files.`,
+			`Download raw files of the dynamic analysis in one ZIP archive, without a password. \`parts\` selects the files: \`raw-report\` is the sandbox report in JSON (report_v2.json), \`raw-eve\` is the Suricata events (eve.json), \`raw-network\` is the connections, DNS queries and HTTP requests of the run (network.json). Needs the \`downloadReport\` plan permission. A part without a file returns 404 NOT_FOUND, and \`details.missing\` lists the parts. ${HTTP_LARGE_FILE_NOTE}`,
+		),
+		downloadShape(ctx, {
+			uuid: z.string().describe('Submission UUID'),
+			parts: oneOrMany(ARCHIVE_PARTS, { minItems: 1 }).describe(
+				'One part ID, or a list of part IDs: raw-report, raw-eve, raw-network.',
+			),
+			api_token: apiTokenSchema,
+		}),
+		async (args): Promise<CallToolResult> => {
+			try {
+				return await handleBinaryDownload(ctx, {
+					path: apiPath`/submissions/${args.uuid}/download/archive`,
+					query: { parts: toList(args.parts) },
+					apiToken: args.api_token,
+					saveTo: args.save_to,
+					fallbackFilename: `${args.uuid}_archive.zip`,
 				});
 			} catch (err) {
 				return apiErrorResult(err);

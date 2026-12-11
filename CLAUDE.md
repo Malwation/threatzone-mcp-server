@@ -64,11 +64,18 @@ stdio mode keeps `url` / `ws_url` / `ws_cookie`, a caller-chosen `session_id` an
 
 ### API domain (`src/api/`)
 
-- **`src/api/register.ts`** — `registerApiTools(server, ctx)` wires all read-only tool groups (account, config, submission browse/analysis/threat/dynamic/scan/network/url, downloads) plus the submit tools (POST endpoints; consume plan quota). `ctx` is the `ToolContext` with the transport mode.
-- **`src/api/client.ts`** — `apiRequest(opts)` typed fetch wrapper. Overloaded: `binary: true` returns `BinaryResponse` (`{ buffer, contentType, contentDisposition }`), otherwise returns parsed JSON. With `binary: true` and `maxBytes`, a body over the limit is not kept in memory (declared `Content-Length` over the limit: no body read; streamed body past the limit: stream cancelled), and the result is an `OversizeBinaryResponse` (`{ oversize, url, size, ... }`). Status→error class mapping for 400/401/403/404/409/422/429/5xx. `body instanceof FormData` passes through verbatim (no JSON-stringify, no manual `Content-Type`). Token resolved via `getApiToken(opts.apiToken)` — per-call arg overrides env var.
-- **`src/api/errors.ts`** — `ApiError extends McpToolError` plus 8 subclasses keyed off the canonical error `code` enum (UNAUTHORIZED, SUBMISSION_NOT_FOUND, RATE_LIMIT_EXCEEDED, etc.). `apiErrorResult(err)` formats CallToolResult with `Error [<code>]: <message>` and `isError: true`.
+- **`src/api/register.ts`** — `registerApiTools(server, ctx)` wires the read tool groups (account, config, submission browse/analysis/threat/dynamic/scan/network/url, downloads), the write tools (`submission-actions.ts`) and the submit tools (POST endpoints; consume plan quota). `ctx` is the `ToolContext` with the transport mode.
+- **`src/api/client.ts`** — `apiRequest(opts)` typed fetch wrapper. Overloaded: `binary: true` returns `BinaryResponse` (`{ status, buffer, contentType, contentDisposition }`; a 202 answer of a download is returned as text, not as a file), otherwise returns parsed JSON. With `binary: true` and `maxBytes`, a body over the limit is not kept in memory (declared `Content-Length` over the limit: no body read; streamed body past the limit: stream cancelled), and the result is an `OversizeBinaryResponse` (`{ oversize, url, size, ... }`). Status→error class mapping for 400/401/403/404/409/422/429/5xx. `body instanceof FormData` passes through verbatim (no JSON-stringify, no manual `Content-Type`). Token resolved via `getApiToken(opts.apiToken)` — per-call arg overrides env var.
+- **`src/api/errors.ts`** — `ApiError extends McpToolError` plus 8 subclasses keyed off the canonical error `code` enum (UNAUTHORIZED, NOT_FOUND, RATE_LIMIT_EXCEEDED, etc.). `apiErrorResult(err)` formats CallToolResult with `Error [<code>]: <message>`, a `Details: <json>` line when the API sends `details`, and `isError: true`.
 - **`src/api/config.ts`** — env helpers: `getApiBaseUrl()` (default `https://app.threat.zone/public-api`, strips trailing slash), `getApiToken(override?)`.
+- **`src/api/path.ts`** — `apiPath` tagged template builds every request path. It encodes each path parameter with `encodeURIComponent`. It rejects an empty value and a dot segment (`.` or `..`, also encoded) with `INVALID_PATH_PARAMETER`.
 - **`src/api/tools/`** — one file per logical endpoint group: `account.ts`, `config.ts`, `submission-browse.ts`, `submission-analysis.ts`, `submission-threat.ts`, `submission-dynamic.ts`, `submission-scan.ts`, `submission-network.ts`, `submission-url.ts`, `downloads.ts`, `submit.ts`. All tool names are `tz_*` prefixed (collision-free with VNC tool names).
+- **`src/api/tools/submission-actions.ts`** — write tools: tags add and remove, the private flag, delete, dynamic session extend, dynamic session stop and URL session extend. Each tool sets an annotation from `annotations.ts`.
+- **`src/api/tools/annotations.ts`** — tool annotation presets: `READ_ONLY`, `NON_DESTRUCTIVE_WRITE`, `DESTRUCTIVE_WRITE`. Write tools use `NON_DESTRUCTIVE_WRITE` or `DESTRUCTIVE_WRITE`.
+- **`src/api/tools/submission-filters.ts`** — shared filter schema (`SUBMISSION_FILTERS`) and the query builder `submissionFilterQuery`.
+- **`src/api/tools/levels.ts`** — `SUBMISSION_LEVELS`, the threat level values for filters.
+- **`src/api/tools/list-envelope.ts`** — shared description text for list results and paging (`LIST_ENVELOPE`, `PAGE_PAGING`, `OFFSET_PAGING`, `NETWORK_BACKGROUND_NOTE`).
+- **`src/api/tools/one-or-many.ts`** — `oneOrMany(values)` builds a "one value or a list" enum schema without a `$ref`; `toList` turns the value into a list for the query.
 
 ## Landmines
 
@@ -77,6 +84,10 @@ stdio mode keeps `url` / `ws_url` / `ws_cookie`, a caller-chosen `session_id` an
 - **Stdout is the MCP transport when `MCP_TRANSPORT=stdio`.** Any `console.log()` corrupts the protocol stream in stdio mode. The codebase uses `console.error()` for debug output everywhere — keep doing that, since the server can be flipped back to stdio at any time and a stray `console.log` would only surface then.
 - **Framebuffer assumes little-endian** pixel layout. Big-endian VNC servers will produce garbled screenshots.
 - **The container cannot write to `/app`.** The image runs as uid 10001 and `/app` stays owned by root. Do not add code that writes next to the app files.
+
+## Public API contract
+
+Read the "Public API contract" section of `AGENTS.md` before you change a `tz_*` tool or `connect`.
 
 ## Environment variables
 

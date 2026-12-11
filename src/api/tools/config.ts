@@ -52,7 +52,7 @@ export function registerConfigTools(server: McpServer): void {
 		'tz_config_metafields_url',
 		'URL analysis metafield options',
 		schema,
-		makeReadOnlyHandler('/config/metafields/url'),
+		makeReadOnlyHandler('/config/metafields/url_analysis'),
 	);
 
 	server.tool(
@@ -71,8 +71,8 @@ export function registerConfigTools(server: McpServer): void {
 
 	server.tool(
 		'tz_network_configs_list',
-		'Workspace network configurations (proxy/VPN profiles); use the returned ObjectId in tz_submit_sandbox/tz_submit_open_in_browser configurations.networkConfig',
+		'Workspace network configurations (proxy and VPN profiles). Pass the `id` of an item as `configurations.networkConfig` in tz_submit_sandbox or tz_submit_open_in_browser.',
 		schema,
-		makeReadOnlyHandler('/v1/network-configs'),
+		makeReadOnlyHandler('/network-configs'),
 	);
 }

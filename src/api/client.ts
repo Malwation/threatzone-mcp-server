@@ -26,9 +26,11 @@ export interface ApiRequestOptions {
 	maxBytes?: number;
 	signal?: AbortSignal;
 	apiToken?: string;
+	headers?: Readonly<Record<string, string>>;
 }
 
 export interface BinaryResponse {
+	status: number;
 	buffer: Buffer;
 	contentType: string;
 	contentDisposition: string | undefined;
@@ -72,22 +74,22 @@ function mapStatusToError(
 ): ApiError {
 	switch (status) {
 		case 400:
-			return new BadRequestError(message, code);
+			return new BadRequestError(message, code, details);
 		case 401:
 			return new UnauthorizedError(message);
 		case 403:
-			return new ForbiddenError(message, code);
+			return new ForbiddenError(message, code, details);
 		case 404:
-			return new NotFoundError(message, code);
+			return new NotFoundError(message, code, details);
 		case 409:
 			return new ConflictError(message, code, details);
 		case 422:
-			return new UnprocessableError(message);
+			return new UnprocessableError(message, code, details);
 		case 429:
-			return new RateLimitError(message, code);
+			return new RateLimitError(message, code, details);
 		default:
 			if (status >= 500) {
-				return new InternalApiError(message);
+				return new InternalApiError(message, code, status, details);
 			}
 			return new ApiError(message, code, status, details);
 	}
@@ -169,6 +171,7 @@ export async function apiRequest(
 	}
 
 	const headers: Record<string, string> = {
+		...opts.headers,
 		// Token value must NOT appear in logs — do not log this header object.
 		Authorization: `Bearer ${token}`,
 	};
@@ -220,10 +223,16 @@ export async function apiRequest(
 					contentDisposition,
 				} satisfies OversizeBinaryResponse;
 			}
-			return { buffer, contentType, contentDisposition } satisfies BinaryResponse;
+			return {
+				status: res.status,
+				buffer,
+				contentType,
+				contentDisposition,
+			} satisfies BinaryResponse;
 		}
 		const arrayBuffer = await res.arrayBuffer();
 		return {
+			status: res.status,
 			buffer: Buffer.from(arrayBuffer),
 			contentType: res.headers.get('content-type') ?? 'application/octet-stream',
 			contentDisposition: res.headers.get('content-disposition') ?? undefined,

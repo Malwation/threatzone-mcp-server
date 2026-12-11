@@ -20,3 +20,23 @@
 | `VNC_CONNECT_TIMEOUT` | `src/vnc/protocol/vnc-client.ts` | `10000` ms |
 | `VNC_SCREENSHOT_TIMEOUT` | `src/vnc/protocol/vnc-client.ts` | `5000` ms |
 | `VNC_DEFAULT_PORT` | `src/vnc/redis/token-resolver.ts` | `5901` |
+
+## Public API contract
+
+The `tz_*` tools and `connect` call the ThreatZone public API (`https://app.threat.zone/public-api`).
+These rules come from the Threat.Zone public API contract (PAC-31 to PAC-35).
+Apply them to every change in `src/api/` and `src/vnc/tools/connect.ts`.
+
+- PAC-31: Treat an enum value that the code does not know (a new `level`, a new session `state`) as
+  final, not as pending. Never wait or loop on an unknown value.
+- PAC-32: Add a new API value to a tool input enum only after the API accepts it.
+- PAC-33: Tool inputs use the names and enums of the current OpenAPI document (`<base>/docs-json`).
+  Tool results pass the API body through unchanged; do not rename or drop response fields.
+  Exceptions: `tz_dynamic_session` removes the query of `link`; a download returns a 202 body as
+  text; `tz_submission_delete` prints a confirmation.
+- PAC-34: The MCP release ships on the same day as the API release that it follows. After an API
+  contract change, regenerate `test/fixtures/public-api-operations.json` with
+  `scripts/extract-public-api-operations.mjs`, then run
+  `yarn biome format --write test/fixtures/public-api-operations.json` and `yarn test`.
+- PAC-35: Keep safe defaults: TLS verification stays on, the API token never appears in output or
+  logs, and HTTP mode never reads the server disk.

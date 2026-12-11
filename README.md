@@ -11,7 +11,7 @@ Official [Threat.Zone](https://threat.zone) Model Context Protocol server. Wraps
 <use_case>
 Use this MCP server when an agent needs to:
 - Submit files or URLs to Threat.Zone for static, sandbox, CDR, URL, or open-in-browser analysis
-- Read submission verdicts, indicators, IoCs, network traffic, MITRE ATT&CK mappings, dropped artifacts, YARA hits, or signatures
+- Read submission levels, indicators, IoCs, network traffic, MITRE ATT&CK mappings, dropped artifacts, YARA hits, or signatures
 - Drive the live sandbox VM (screenshot, mouse, keyboard) during dynamic analysis
 - Download original samples, PCAPs, generated YARA rules, HTML reports, or dropped-file artifacts
 </use_case>
@@ -19,17 +19,17 @@ Use this MCP server when an agent needs to:
 <important_notes>
 1. **`THREATZONE_API_TOKEN` is required** for every `tz_*` tool. Issue one from your workspace's API Keys page in the Threat.Zone UI. Set it on the server, or pass `api_token` per call.
 2. **Submit tools consume plan quota.** Each `tz_submit_*` call counts against your workspace's daily submission quota — call them intentionally.
-3. **Sandbox VMs are short-lived.** A run lives only for the configured `timeout` (default 120 s, max 300 s). Connect VNC and finish interaction inside that window — sessions tear down with the analysis.
+3. **Sandbox VMs are short-lived.** A run lives only for the configured `timeout` (default 120 s, max 300 s). Connect VNC and finish interaction inside that window — sessions tear down with the analysis. `tz_dynamic_session_extend` adds time to a running analysis. `tz_dynamic_session` shows the seconds left.
 4. **Default to private submissions** when handling user-supplied samples (`private: true`), unless the user explicitly opts into public sharing.
-5. **Polling is the caller's job.** Submit tools return the UUID immediately; poll status with `tz_submission_get`. Never inline-poll inside another tool.
-6. **No tool auto-paginates.** Pass `page` (or `skip` for `tz_network_*`) to walk forward through results.
+5. **Polling is the caller's job.** Submit tools return the UUID immediately. Poll `tz_submission_get` until `finalized` is true. Never inline-poll inside another tool.
+6. **No tool auto-paginates.** Every list tool returns `{ items, total, page, pageSize, next }`. Pass `page` (or `skip` for `tz_network_*`) to read the next page. Some lists have one page: `next` is null.
 </important_notes>
 
 ---
 
 ## Features
 
-- **48 API tools** wrapping the full [Threat.Zone Public API](https://app.threat.zone/public-api/guide) — full read + write surface
+- **61 API tools** wrapping the full [Threat.Zone Public API](https://app.threat.zone/public-api/guide) — full read + write surface
 - **11 VNC computer-use tools** — screenshot, keyboard, mouse, all driving the live sandbox VM during dynamic analysis
 - **Submission connect** — pass a sandbox `submission_uuid`; the server gets the live-view link from the Public API (`GET /submissions/{uuid}/dynamic/session`) and connects over VNC websockify
 - **Multi-backend VNC** — auto-selects RFB (None / VNC-Auth), RSA-AES (RA2/RA2ne), or VeNCrypt/TLS based on server security type
@@ -173,14 +173,15 @@ Call these to discover what the workspace can do *before* picking a sandbox envi
 ### API: submission browse
 
 <use_case>
-Use `tz_submissions_list` to scan a workspace's recent submissions with filters (verdict level, type, date range, tags). Use `tz_submission_get` once you have a UUID, and `tz_submission_search_sha256` when the user gives you a hash and you need to know whether it's been seen before.
+Use `tz_submissions_list` to scan a workspace's recent submissions with filters (level, family, type, date range, tags). Use `tz_submission_get` once you have a UUID, and `tz_submission_search_sha256` when the user gives you a hash and you need to know whether it's been seen before.
 </use_case>
 
 | Tool | Description |
 |---|---|
-| `tz_submissions_list` | Paginated list with filters (level, type, sha256, filename, tags, dates). Uses `page`/`limit`. |
-| `tz_submission_get` | Get a single submission by UUID — verdict, hashes, per-module status |
-| `tz_submission_search_sha256` | Find submissions by exact SHA256 (across your workspace + public). Flat array, no pagination. |
+| `tz_submissions_list` | Paginated list with filters (level, family, configExtracted, scope, reportType, reportStatus, aiReportStatus (enum values of the API), environment, search, minScore, maxScore, type, sha256, filename (sent as `search`), tags, dates). Uses `page`/`limit`; returns the list envelope. |
+| `tz_submissions_metrics` | Count submissions that match the list filters (`total` and per-level counts) |
+| `tz_submission_get` | Get a single submission by UUID — level, families, hashes, per-module status, `finalized` |
+| `tz_submission_search_sha256` | Find submissions by exact SHA256 (across your workspace + public). Paginated with `page`/`limit` (default 20). |
 
 ### API: analysis reports
 
@@ -190,14 +191,15 @@ Once you have a UUID, `tz_submission_summary` gives the rollup. Drill in with `t
 
 | Tool | Description |
 |---|---|
-| `tz_submission_summary` | High-level verdict rollup across all modules |
-| `tz_submission_indicators` | Paginated behavioural indicators (filterable by level, category, PID, ATT&CK code) |
-| `tz_submission_iocs` | Paginated IoCs (domains, IPs, URLs, hashes, registry keys, file paths) |
-| `tz_submission_yara_rules` | Paginated YARA rule hits |
-| `tz_submission_artifacts` | Full artifact list (no pagination) |
+| `tz_submission_summary` | Counts, score and level of the submission, with `levelReasons` and `finalized` |
+| `tz_submission_indicators` | Paginated behavioural indicators (filterable by level, category, PID, ATT&CK code; `format=markdown` sends the structured markdown text in `description`) |
+| `tz_submission_iocs` | Paginated IoCs (domains, IPs, URLs, files and hashes, registry keys, paths, mutexes). `type` takes one value or a list of the 19 document types. Filters: `artifacts`, `pid`, `search`, `tier` and `group` (`tier=all&group=value` lists every stored value) |
+| `tz_submission_yara_rules` | Paginated YARA rule matches (filter by `level`) |
+| `tz_submission_artifacts` | Artifact list; all artifacts without `page`, one page with `page`/`limit`; filter by `type` and `analysisStatus` (one value or a list of document values) |
+| `tz_submission_artifact_get` | One artifact by id |
 | `tz_submission_mitre` | MITRE ATT&CK technique mappings |
 | `tz_submission_extracted_configs` | Extracted malware configuration data |
-| `tz_submission_eml_analysis` | EML/MSG email analysis (email submissions only) |
+| `tz_submission_eml_analysis` | EML analysis of the `.eml` artifacts; other submissions return an empty list |
 
 ### API: dynamic analysis
 
@@ -205,23 +207,25 @@ Once you have a UUID, `tz_submission_summary` gives the rollup. Drill in with `t
 |---|---|
 | `tz_submission_processes` | Process list captured during dynamic analysis |
 | `tz_submission_process_tree` | Process spawn tree (parent–child relationships) |
-| `tz_submission_behaviours` | Paginated behaviour events (file/registry/network/process/mutex) |
+| `tz_submission_behaviours` | Paginated behaviour events (file/registry/network/process/mutex), filterable by `pids`, `operations`, `types`, `processNameContains` |
 | `tz_submission_syscalls` | Paginated syscall trace (default `limit=500`) |
+| `tz_dynamic_session` | Live session state of a dynamic run (`link` without the live-view token) |
 
 ### API: network sub-reports
 
 <important_notes>
-Network sub-reports use **`limit`/`skip`** offset pagination — *not* `page`/`limit`. Pass `skip: N` to advance. Mixing the two pagination styles is the most common integration bug.
+Network sub-reports use **`limit`/`skip`** offset pagination — *not* `page`/`limit`. Pass `skip: N` to advance. Mixing the two pagination styles is the most common integration bug. The response is the list envelope; `next` holds the path of the next page.
 </important_notes>
 
 | Tool | Description |
 |---|---|
-| `tz_network_summary` | Per-protocol counts and threat rollup |
+| `tz_network_summary` | Network counts and threat rollup; read `countsAvailable` before you trust a 0 |
 | `tz_network_dns` | DNS query/response records |
 | `tz_network_http` | HTTP request/response records |
 | `tz_network_tcp` | TCP connection records |
 | `tz_network_udp` | UDP connection records |
 | `tz_network_threats` | Suricata-style network threat detections |
+| `tz_network_typed_credentials` | Fake-identity credentials that a page sent to another site (Human Simulation) |
 
 ### API: specialised reports
 
@@ -231,7 +235,8 @@ Network sub-reports use **`limit`/`skip`** offset pagination — *not* `page`/`l
 | `tz_submission_signature_check` | Code-signing signature verification per artifact |
 | `tz_submission_cdr` | CDR analysis metadata (use `tz_download_cdr` for the sanitized file itself) |
 | `tz_submission_url_analysis` | Full URL analysis report (URL submissions only) |
-| `tz_submission_media_list` | List media files (screenshots, video) captured during dynamic analysis |
+| `tz_submission_url_similar` | Other URL analyses with similar pages (max 50) |
+| `tz_submission_media_list` | List media files (screenshots, video) of a sandbox run or a URL analysis |
 
 ### API: downloads
 
@@ -249,11 +254,26 @@ The arguments for a larger file depend on the transport (`MCP_TRANSPORT`):
 | `tz_download_sample` | Original sample as password-protected ZIP (password: `infected`) |
 | `tz_download_artifact` | Specific artifact by ID (get IDs from `tz_submission_artifacts`) |
 | `tz_download_pcap` | Network capture (PCAP) |
-| `tz_download_yara_rule` | Generated YARA rule file |
+| `tz_download_yara_rule` | Generated YARA rule file (a 202 answer while the rule is in generation returns as text with `retryAfter`) |
 | `tz_download_html_report` | Full HTML analysis report |
 | `tz_download_cdr` | CDR-sanitized output file |
 | `tz_download_screenshot` | URL-analysis screenshot (PNG; URL submissions only) |
-| `tz_download_media` | Media file from dynamic analysis by file ID (get from `tz_submission_media_list`) |
+| `tz_download_archive` | Raw dynamic report files in one ZIP: `parts` takes `raw-report`, `raw-eve`, `raw-network` (needs `downloadReport`) |
+| `tz_download_media` | Media file (screenshot, video or session recording) by its `id` from `tz_submission_media_list` |
+
+### Write tools
+
+| Tool | Description |
+|---|---|
+| `tz_submission_tag_add` | Add a user tag to a submission. |
+| `tz_submission_tag_remove` | Remove a user tag from a submission. |
+| `tz_submission_private_set` | Set the private flag of a submission. |
+| `tz_submission_delete` | Delete a submission. |
+| `tz_dynamic_session_extend` | Extend the running dynamic analysis. |
+| `tz_dynamic_session_stop` | Stop the running dynamic analysis. |
+| `tz_url_session_extend` | Extend the running interactive URL-analysis session. |
+
+These tools change data. MCP clients that read tool annotations ask the user before they call a tool with `destructiveHint: true`.
 
 ### API: submit
 
@@ -263,14 +283,14 @@ Use these to create new analyses. `tz_submit_sandbox` is the heaviest (full stat
 
 <important_notes>
 1. **Pass `private: true`** unless the user has explicitly authorised public sharing.
-2. **Submit tools return the UUID and exit.** Poll status with `tz_submission_get` — do not block.
+2. **Submit tools return the UUID and exit.** Each submit sends an `Idempotency-Key`. If a submit fails, the error shows the key; call the tool again with `idempotency_key` set to it, so a retry never creates a second submission. After a 500 error the API frees the key. Then look for the submission with tz_submissions_list before you submit again.
 3. **`file_base64` is the entire file** as a single base64 string. For archive submissions, pass `entrypoint` to point at the file inside. In HTTP mode, `file_base64` (with `filename`) is the only way to send a file. In stdio mode, you can pass `file_path` instead, and the server reads the file from its local disk.
-4. **`tz_submit_sandbox` accepts `metafields`** to override defaults (e.g. `{"timeout": 300}` for the maximum 5-minute window). Discover available keys with `tz_config_metafields_sandbox`.
+4. **`tz_submit_sandbox`, `tz_submit_static` and `tz_submit_cdr` accept `metafields`** to override defaults (for example `{"timeout": 300}` on the sandbox for the maximum 5-minute window). Discover the keys with `tz_config_metafields_sandbox`, `tz_config_metafields_static` or `tz_config_metafields_cdr`.
 </important_notes>
 
 | Tool | Description |
 |---|---|
-| `tz_submit_sandbox` | Full sandbox analysis (static + dynamic). Returns UUID; poll with `tz_submission_get`. |
+| `tz_submit_sandbox` | Full sandbox analysis (static + dynamic). Returns UUID; poll `tz_submission_get` until `finalized` is true. |
 | `tz_submit_static` | Static-only analysis (faster, no VM) |
 | `tz_submit_cdr` | Content Disarm & Reconstruction — produces sanitized output |
 | `tz_submit_url` | URL analysis (crawler + cert + redirect chain + threat lists) |
@@ -318,7 +338,7 @@ Tool output never includes the `?token=` query of the URL.
 src/
 ├── index.ts              # Orchestrator: picks transport, wires registerVncTools + registerApiTools
 ├── shared/               # RemoteSession interface + McpToolError base
-├── api/                  # Public API tools (48: 43 read-only + 5 submit)
+├── api/                  # Public API tools (61: 49 read-only + 7 write + 5 submit)
 └── vnc/                  # VNC computer-use (11 tools, auto-detected backend)
     └── protocol/         # rfb2, RSA-AES, VeNCrypt backends
 ```

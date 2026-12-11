@@ -3,6 +3,7 @@ import type { ToolContext } from '../shared/tool-context.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerConfigTools } from './tools/config.js';
 import { registerDownloadTools } from './tools/downloads.js';
+import { registerSubmissionActionTools } from './tools/submission-actions.js';
 import { registerSubmissionAnalysisTools } from './tools/submission-analysis.js';
 import { registerSubmissionBrowseTools } from './tools/submission-browse.js';
 import { registerSubmissionDynamicTools } from './tools/submission-dynamic.js';
@@ -22,6 +23,7 @@ export function registerApiTools(server: McpServer, ctx: ToolContext): void {
 	registerSubmissionScanTools(server);
 	registerSubmissionNetworkTools(server);
 	registerSubmissionUrlTools(server);
+	registerSubmissionActionTools(server);
 	registerDownloadTools(server, ctx);
 	registerSubmitTools(server, ctx);
 }
