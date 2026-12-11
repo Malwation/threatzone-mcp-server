@@ -37,6 +37,7 @@ const DOWNLOAD_TOOLS = [
 	'tz_download_cdr',
 	'tz_download_screenshot',
 	'tz_download_media',
+	'tz_download_archive',
 ];
 const FILE_SUBMIT_TOOLS = ['tz_submit_sandbox', 'tz_submit_static', 'tz_submit_cdr'];
 
@@ -101,6 +102,12 @@ const api = http.createServer((req, res) => {
 			'Content-Type': 'application/vnd.tcpdump.pcap',
 			'Content-Length': String(DECLARED_SIZE),
 			'Content-Disposition': 'attachment; filename="capture.pcap"',
+		});
+	}
+	if (url.startsWith(`/public-api/submissions/${BIG_UUID}/download/archive?`)) {
+		return sendHeadAndStall(res, {
+			'Content-Type': 'application/zip',
+			'Content-Length': String(DECLARED_SIZE),
 		});
 	}
 	if (url === `/public-api/submissions/${BIG_UUID}/download/html-report`) {
@@ -236,6 +243,25 @@ test('HTTP mode: oversize download returns the URL and token instruction without
 	assert.equal(current.bytesWritten, 64 * 1024);
 });
 
+test('HTTP mode: oversize archive answer carries the parts query in the URL and the curl command', {
+	timeout: 10_000,
+}, async () => {
+	const client = await connectClient('http');
+	const result = await call(client, 'tz_download_archive', {
+		uuid: BIG_UUID,
+		parts: ['raw-report', 'raw-eve'],
+	});
+	const body = text(result);
+	const url = `${apiBase}/submissions/${BIG_UUID}/download/archive?parts=raw-report&parts=raw-eve`;
+	assert.ok(body.includes(`URL: ${url}`));
+	assert.ok(body.includes(`'${url}'`));
+	assert.ok(body.includes('<YOUR_API_TOKEN>'));
+	assert.ok(!body.includes(API_TOKEN));
+	const current = probe;
+	assert.ok(current);
+	await current.closed;
+});
+
 test('HTTP mode: body without Content-Length stops at the inline limit', {
 	timeout: 10_000,
 }, async () => {
@@ -308,6 +334,23 @@ test('HTTP mode: file_path sent anyway is not read', async () => {
 
 	assert.equal(statSpy.mock.callCount(), 0);
 	assert.equal(readSpy.mock.callCount(), 0);
+});
+
+test('stdio mode: tz_download_archive save_to writes the archive file', async () => {
+	const client = await connectClient('stdio');
+	const target = join(workDir, 'archive.zip');
+	const saved = JSON.parse(
+		text(
+			await call(client, 'tz_download_archive', {
+				uuid: UUID,
+				parts: 'raw-network',
+				save_to: target,
+			}),
+		),
+	);
+	assert.equal(saved.saved, true);
+	assert.equal(saved.path, target);
+	assert.deepEqual(readFileSync(target), SMALL_BYTES);
 });
 
 test('stdio mode: save_to writes the file and file_path reads it', async () => {

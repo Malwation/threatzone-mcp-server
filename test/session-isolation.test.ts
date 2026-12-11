@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -318,6 +318,9 @@ test('stdio: tools/list is the same as on main', async () => {
 	const client = await connectInMemory('stdio', new SessionManager());
 	const { tools } = await client.listTools();
 	const fixture = join(__dirname, '..', '..', 'test', 'fixtures', 'stdio-tools.main.json');
+	if (process.env.UPDATE_STDIO_TOOLS_FIXTURE === '1') {
+		writeFileSync(fixture, `${JSON.stringify(JSON.parse(JSON.stringify(tools)), null, '\t')}\n`);
+	}
 	// JSON round trip drops the undefined fields that the in-memory transport keeps.
 	assert.deepEqual(JSON.parse(JSON.stringify(tools)), JSON.parse(readFileSync(fixture, 'utf-8')));
 });

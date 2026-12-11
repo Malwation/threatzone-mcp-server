@@ -16,6 +16,9 @@ const UUID_UNAVAILABLE = '33333333-3333-4333-8333-333333333333';
 const UUID_URL_ANALYSIS = '44444444-4444-4444-8444-444444444444';
 const UUID_MISSING = '55555555-5555-4555-8555-555555555555';
 const UUID_ENDED = '66666666-6666-4666-8666-666666666666';
+const UUID_ISO_EXPIRY = '77777777-7777-4777-8777-777777777777';
+const UUID_NEW_STATE = '88888888-8888-4888-8888-888888888888';
+const UUID_BAD_EXPIRY = '99999999-9999-4999-8999-999999999999';
 
 interface Recorded {
 	path: string;
@@ -58,10 +61,32 @@ const api = http.createServer((req, res) => {
 				link: LINK,
 				expiresAt: null,
 			});
+		case UUID_ISO_EXPIRY:
+			return json(res, 200, {
+				state: 'running',
+				vncAvailable: true,
+				link: LINK,
+				expiresAt: '2030-01-01T00:00:00.000Z',
+			});
+		case UUID_NEW_STATE:
+			return json(res, 200, {
+				state: 'starting',
+				vncAvailable: false,
+				link: LINK,
+				expiresAt: null,
+			});
+		case UUID_BAD_EXPIRY:
+			return json(res, 200, {
+				state: 'running',
+				vncAvailable: true,
+				link: LINK,
+				expiresAt: 'soon',
+			});
 		case UUID_URL_ANALYSIS:
 			return json(res, 409, {
 				statusCode: 409,
-				message: 'Use the URL-analysis session route',
+				message:
+					'This is a URL submission, so it has no sandbox VM. Use GET /submissions/{uuid}/url-analysis/session.',
 				code: 'DYNAMIC_REPORT_UNAVAILABLE',
 			});
 		default:
@@ -166,10 +191,37 @@ test('submission_uuid: ended run returns the not-running error', async () => {
 	assert.ok(!text(result).includes(LIVE_TOKEN));
 });
 
-test('submission_uuid: 409 returns the URL-analysis error', async () => {
+test('submission_uuid: Unix-ms expiresAt prints the expiry time', async () => {
+	const result = await run({ submission_uuid: UUID_RUNNING });
+	assert.match(text(result), /Live view expires at 2030-01-01T00:00:00\.000Z\./);
+});
+
+test('submission_uuid: ISO expiresAt prints the expiry time', async () => {
+	const result = await run({ submission_uuid: UUID_ISO_EXPIRY });
+	assert.equal(result.isError, undefined);
+	assert.match(text(result), /Live view expires at 2030-01-01T00:00:00\.000Z\./);
+});
+
+test('submission_uuid: an unknown state is not running and is not dialed', async () => {
+	const result = await run({ submission_uuid: UUID_NEW_STATE });
+	assert.equal(result.isError, true);
+	assert.match(text(result), /not running/);
+	assert.deepEqual(sessions.dialed, []);
+});
+
+test('submission_uuid: an unparsable expiresAt drops the expiry line and still connects', async () => {
+	const result = await run({ submission_uuid: UUID_BAD_EXPIRY });
+	assert.equal(result.isError, undefined);
+	assert.doesNotMatch(text(result), /expires at/);
+	assert.deepEqual(sessions.dialed, [LINK]);
+});
+
+test('submission_uuid: 409 prints the API code and message', async () => {
 	const result = await run({ submission_uuid: UUID_URL_ANALYSIS });
 	assert.equal(result.isError, true);
-	assert.match(text(result), /URL-analysis live sessions/);
+	assert.match(text(result), /\[DYNAMIC_REPORT_UNAVAILABLE\]/);
+	assert.match(text(result), /This is a URL submission, so it has no sandbox VM/);
+	assert.match(text(result), /only the live view of a sandbox run/);
 	assert.deepEqual(sessions.dialed, []);
 });
 
@@ -201,4 +253,14 @@ test('url: ws:// scheme is kept as given', async () => {
 	assert.equal(result.isError, undefined);
 	assert.deepEqual(sessions.dialed, [raw]);
 	assert.ok(!text(result).includes('token=abc'));
+});
+
+test('submission_uuid: a dot segment is rejected and no request is sent', async () => {
+	for (const bad of ['..', '%2e%2e']) {
+		const result = await run({ submission_uuid: bad });
+		assert.equal(result.isError, true);
+		assert.match(text(result), /^Error \[INVALID_PATH_PARAMETER\]/);
+	}
+	assert.deepEqual(requests, []);
+	assert.deepEqual(sessions.dialed, []);
 });

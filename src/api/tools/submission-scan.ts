@@ -3,12 +3,13 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { apiRequest } from '../client.js';
 import { apiErrorResult } from '../errors.js';
+import { apiPath } from '../path.js';
 
 export function registerSubmissionScanTools(server: McpServer): void {
 	// --- tz_submission_static_scan ---
 	server.tool(
 		'tz_submission_static_scan',
-		'Static analysis scan results per artifact: PE info, embedded strings, sections, imports/exports, signatures.',
+		'Static scan report of the submission: `format`, `level`, `score`, `fileInfo` and the fields of the file format, for example `peExeHeaders`, `imports` and `peExeSections` for a PE file. The fields of other formats are null.',
 		{
 			uuid: z.string().describe('Submission UUID'),
 			api_token: z
@@ -19,7 +20,7 @@ export function registerSubmissionScanTools(server: McpServer): void {
 		async (args): Promise<CallToolResult> => {
 			try {
 				const data = await apiRequest({
-					path: `/submissions/${args.uuid}/static-scan`,
+					path: apiPath`/submissions/${args.uuid}/static-scan`,
 					apiToken: args.api_token,
 				});
 				return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
@@ -32,7 +33,7 @@ export function registerSubmissionScanTools(server: McpServer): void {
 	// --- tz_submission_cdr ---
 	server.tool(
 		'tz_submission_cdr',
-		'CDR (Content Disarm & Reconstruction) analysis metadata: threat level, disarmed element counts, per-element details. To download the sanitized CDR output FILE use tz_download_cdr instead (Task 10).',
+		'CDR (Content Disarm and Reconstruction) result: `status`, the `sanitized` and `removed` element lists, `sanitizedFileInfo` (name, hashes and `downloadLink` of the clean file) and `elapsedSeconds`. To download the clean file, use tz_download_cdr.',
 		{
 			uuid: z.string().describe('Submission UUID'),
 			api_token: z
@@ -43,7 +44,7 @@ export function registerSubmissionScanTools(server: McpServer): void {
 		async (args): Promise<CallToolResult> => {
 			try {
 				const data = await apiRequest({
-					path: `/submissions/${args.uuid}/cdr`,
+					path: apiPath`/submissions/${args.uuid}/cdr`,
 					apiToken: args.api_token,
 				});
 				return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
@@ -56,7 +57,7 @@ export function registerSubmissionScanTools(server: McpServer): void {
 	// --- tz_submission_signature_check ---
 	server.tool(
 		'tz_submission_signature_check',
-		'Code-signing signature verification per artifact: signer info, certificate chain, validity, and trust level.',
+		'Code-signing check for each artifact. Each item has `artifactId` and `data`: `signed`, `verified`, `verificationStatus` (`verified`, `unsigned`, `invalid_signature`, `revoked_certificate`, `expired_certificate`, `self_signed_certificate`, `untrusted_certificate`, `not_verified`, `failed` or `unknown`) and the certificates.',
 		{
 			uuid: z.string().describe('Submission UUID'),
 			api_token: z
@@ -67,7 +68,7 @@ export function registerSubmissionScanTools(server: McpServer): void {
 		async (args): Promise<CallToolResult> => {
 			try {
 				const data = await apiRequest({
-					path: `/submissions/${args.uuid}/signature-check`,
+					path: apiPath`/submissions/${args.uuid}/signature-check`,
 					apiToken: args.api_token,
 				});
 				return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };

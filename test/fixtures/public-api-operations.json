@@ -1,0 +1,765 @@
+{
+	"DELETE /submissions/{uuid}": {
+		"query": {},
+		"body": []
+	},
+	"DELETE /submissions/{uuid}/tags/{value}": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/device-presets": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/environments": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/metafields": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/metafields/cdr": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/metafields/open_in_browser": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/metafields/sandbox": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/metafields/static": {
+		"query": {},
+		"body": []
+	},
+	"GET /config/metafields/url_analysis": {
+		"query": {},
+		"body": []
+	},
+	"GET /me": {
+		"query": {},
+		"body": []
+	},
+	"GET /network-configs": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions": {
+		"query": {
+			"aiReportStatus": ["in_progress", "completed", "failed", "stale"],
+			"configExtracted": null,
+			"endDate": null,
+			"environment": null,
+			"family": null,
+			"level": ["unknown", "informative", "benign", "suspicious", "malicious"],
+			"maxScore": null,
+			"minScore": null,
+			"order": ["asc", "desc"],
+			"page": null,
+			"pageSize": null,
+			"private": null,
+			"reportStatus": ["error", "not_started", "accepted", "in_progress", "clean_up", "completed"],
+			"reportType": ["dynamic", "static", "cdr", "url_analysis"],
+			"scope": ["workspace", "public", "all"],
+			"search": null,
+			"sha256": null,
+			"sort": ["createdAt"],
+			"startDate": null,
+			"tags": null,
+			"type": ["file", "url"]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/ai-report": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/artifacts": {
+		"query": {
+			"analysisStatus": ["not_analyzed", "analyzing", "analyzed", "failed", "skipped"],
+			"page": null,
+			"pageSize": null,
+			"source": [
+				"dynamic_report",
+				"static_report",
+				"url_report",
+				"unpacker",
+				"config_extractor",
+				"yara_generator",
+				"user_upload",
+				"manual"
+			],
+			"type": [
+				"sample",
+				"compressed_file_entry",
+				"malware_config",
+				"memory_dump",
+				"file_dump",
+				"pcap",
+				"deobfuscated_code",
+				"process_dump",
+				"unpacked_file",
+				"yara_rule",
+				"email_file",
+				"email_attachment",
+				"embedded_file",
+				"unknown",
+				"downloaded_file"
+			]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/artifacts/{artifactId}": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/artifacts/{artifactId}/jobs": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/artifacts/{artifactId}/yara-rule": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/behaviours": {
+		"query": {
+			"eventIds": null,
+			"field.arg": null,
+			"field.args": null,
+			"field.argv": null,
+			"field.category": null,
+			"field.cmd": null,
+			"field.csflags": null,
+			"field.executable_path": null,
+			"field.fd": null,
+			"field.file_flag": null,
+			"field.filename": null,
+			"field.flags": null,
+			"field.function": null,
+			"field.handle": null,
+			"field.key": null,
+			"field.method": null,
+			"field.mutex": null,
+			"field.path": null,
+			"field.protection": null,
+			"field.source": null,
+			"field.status": null,
+			"field.target_path": null,
+			"field.value": null,
+			"fromTimestamp": null,
+			"operations": null,
+			"page": null,
+			"pageSize": null,
+			"parentPids": null,
+			"pids": null,
+			"processNameContains": null,
+			"search": null,
+			"sort": ["eventId", "time"],
+			"statuses": null,
+			"syscallLineFrom": null,
+			"syscallLineTo": null,
+			"toTimestamp": null,
+			"types": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/behaviours/facets": {
+		"query": {
+			"eventIds": null,
+			"field": ["operation", "type", "processName", "function", "subject"],
+			"field.arg": null,
+			"field.args": null,
+			"field.argv": null,
+			"field.category": null,
+			"field.cmd": null,
+			"field.csflags": null,
+			"field.executable_path": null,
+			"field.fd": null,
+			"field.file_flag": null,
+			"field.filename": null,
+			"field.flags": null,
+			"field.function": null,
+			"field.handle": null,
+			"field.key": null,
+			"field.method": null,
+			"field.mutex": null,
+			"field.path": null,
+			"field.protection": null,
+			"field.source": null,
+			"field.status": null,
+			"field.target_path": null,
+			"field.value": null,
+			"first": null,
+			"fromTimestamp": null,
+			"operations": null,
+			"parentPids": null,
+			"pids": null,
+			"processNameContains": null,
+			"search": null,
+			"statuses": null,
+			"syscallLineFrom": null,
+			"syscallLineTo": null,
+			"toTimestamp": null,
+			"types": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/behaviours/match": {
+		"query": {
+			"search": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/behaviours/summary": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/cdr": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/archive": {
+		"query": {
+			"parts": ["raw-report", "raw-eve", "raw-network"]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/artifact/{artifactId}": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/behaviour": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/cdr": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/html-report": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/iocs": {
+		"query": {
+			"artifacts": null,
+			"format": ["csv", "text", "stix", "misp"],
+			"search": null,
+			"types": [
+				"ip",
+				"domain",
+				"url",
+				"email",
+				"file",
+				"hash",
+				"mutex",
+				"pipe",
+				"scheduled_task",
+				"service",
+				"registry_value",
+				"root_certificate",
+				"config_hash"
+			]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/pcap": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/pcap-https": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/pdf-report": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/pdf-report/status": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/sample": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/stix-2.1-report": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/syscalls": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/download/yara-rule": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/dynamic/session": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/eml-analysis": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/extracted-configs": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/indicators": {
+		"query": {
+			"attackCode": null,
+			"category": null,
+			"format": ["markdown"],
+			"inVerdictChain": ["true", "false"],
+			"level": ["unknown", "informative", "benign", "suspicious", "malicious"],
+			"page": null,
+			"pageSize": null,
+			"pid": null,
+			"view": ["full", "compact"]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/iocs": {
+		"query": {
+			"artifacts": null,
+			"exported": null,
+			"grade": ["high", "medium", "low", "none"],
+			"group": ["value", "file"],
+			"labelled": ["exclude", "include", "only"],
+			"page": null,
+			"pageSize": null,
+			"pid": null,
+			"search": null,
+			"sort": ["default", "grade"],
+			"source": ["network", "file", "host", "config", "url_analysis", "static"],
+			"tier": ["ioc", "strings", "all"],
+			"types": [
+				"ip",
+				"domain",
+				"url",
+				"email",
+				"sha512",
+				"sha256",
+				"sha1",
+				"md5",
+				"registry",
+				"path",
+				"uuid",
+				"mutex",
+				"pipe",
+				"scheduled_task",
+				"service",
+				"registry_value",
+				"root_certificate",
+				"config_hash",
+				"file"
+			]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/killchain": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/media": {
+		"query": {
+			"source": ["dynamic", "url_analysis"]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/media/{fileId}": {
+		"query": {
+			"source": ["dynamic", "url_analysis"]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/mitre": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/dns": {
+		"query": {
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"pageSize": null,
+			"skip": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/endpoints": {
+		"query": {
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"group": ["sample", "shared", "background"],
+			"page": null,
+			"pageSize": null,
+			"sort": ["default", "priority", "first_contact", "last_contact"]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/endpoints/{host}/flows": {
+		"query": {
+			"after": null,
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"pageSize": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/exfil-requests": {
+		"query": {
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"pageSize": null,
+			"skip": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/http": {
+		"query": {
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"pageSize": null,
+			"skip": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/http/{requestId}/packets": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/summary": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/tcp": {
+		"query": {
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"pageSize": null,
+			"skip": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/tcp/{connectionId}/packets": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/threats": {
+		"query": {
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"pageSize": null,
+			"skip": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/typed-credentials": {
+		"query": {
+			"pageSize": null,
+			"skip": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/udp": {
+		"query": {
+			"attribution": [
+				"sample",
+				"sample_child",
+				"sensor_only",
+				"windows_background",
+				"host_app_background"
+			],
+			"pageSize": null,
+			"skip": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/network/udp/{connectionId}/packets": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/processes": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/processes/tree": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/run": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/screenshot": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/signature-check": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/static-scan": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/static-scan/string-facts": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/static-scan/strings": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/static-scan/strings/items": {
+		"query": {
+			"end": null,
+			"search": null,
+			"start": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/summary": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/syscalls": {
+		"query": {
+			"page": null,
+			"pageSize": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/syscalls/search": {
+		"query": {
+			"afterLine": null,
+			"apis": null,
+			"failedOnly": null,
+			"page": null,
+			"pageSize": null,
+			"pids": null,
+			"search": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/url-analysis": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/url-analysis/browser/{section}": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/url-analysis/indicators": {
+		"query": {
+			"disposition": [
+				"contributing",
+				"informational",
+				"suppressed",
+				"no_match",
+				"not_measured",
+				"unavailable",
+				"other_url"
+			]
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/url-analysis/indicators/{indicatorId}/evidence/{referenceId}": {
+		"query": {
+			"revision": null,
+			"scoredAt": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/url-analysis/session": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/url-analysis/similar": {
+		"query": {
+			"pageSize": null
+		},
+		"body": []
+	},
+	"GET /submissions/{uuid}/verdict": {
+		"query": {},
+		"body": []
+	},
+	"GET /submissions/{uuid}/yara-rules": {
+		"query": {
+			"level": ["unknown", "informative", "benign", "suspicious", "malicious"],
+			"page": null,
+			"pageSize": null
+		},
+		"body": []
+	},
+	"GET /submissions/metrics": {
+		"query": {
+			"aiReportStatus": ["in_progress", "completed", "failed", "stale"],
+			"configExtracted": null,
+			"endDate": null,
+			"environment": null,
+			"family": null,
+			"level": ["unknown", "informative", "benign", "suspicious", "malicious"],
+			"maxScore": null,
+			"minScore": null,
+			"private": null,
+			"reportStatus": ["error", "not_started", "accepted", "in_progress", "clean_up", "completed"],
+			"reportType": ["dynamic", "static", "cdr", "url_analysis"],
+			"scope": ["workspace", "public", "all"],
+			"search": null,
+			"sha256": null,
+			"startDate": null,
+			"tags": null,
+			"type": ["file", "url"]
+		},
+		"body": []
+	},
+	"GET /submissions/search/sha256/{sha256}": {
+		"query": {
+			"page": null,
+			"pageSize": null,
+			"scope": ["workspace", "public"]
+		},
+		"body": []
+	},
+	"PATCH /submissions/{uuid}": {
+		"query": {},
+		"body": ["private"]
+	},
+	"POST /submissions/{uuid}/ai-report/regenerate": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/{uuid}/artifacts/{artifactId}/analyze": {
+		"query": {},
+		"body": [
+			"autoSelectEnvironment",
+			"configurations",
+			"entrypoint",
+			"environment",
+			"metafields",
+			"password",
+			"private"
+		]
+	},
+	"POST /submissions/{uuid}/dynamic/session/extend": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/{uuid}/dynamic/session/stop": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/{uuid}/tags": {
+		"query": {},
+		"body": ["value"]
+	},
+	"POST /submissions/{uuid}/url-analysis/restart": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/{uuid}/url-analysis/session": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/{uuid}/url-analysis/session/extend": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/{uuid}/url-analysis/session/restart": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/{uuid}/url-analysis/session/stop": {
+		"query": {},
+		"body": []
+	},
+	"POST /submissions/cdr": {
+		"query": {},
+		"body": ["dynamicMimetypeCheck", "entrypoint", "file", "metafields", "password", "private"]
+	},
+	"POST /submissions/open-in-browser": {
+		"query": {},
+		"body": ["configurations", "environment", "metafields", "private", "url"]
+	},
+	"POST /submissions/sandbox": {
+		"query": {},
+		"body": [
+			"autoSelectEnvironment",
+			"configurations",
+			"entrypoint",
+			"environment",
+			"file",
+			"metafields",
+			"password",
+			"private"
+		]
+	},
+	"POST /submissions/static": {
+		"query": {},
+		"body": ["dynamicMimetypeCheck", "entrypoint", "file", "metafields", "password", "private"]
+	},
+	"POST /submissions/url-analysis": {
+		"query": {},
+		"body": ["configurations", "metafields", "private", "url"]
+	},
+	"POST /submissions/url-download": {
+		"query": {},
+		"body": [
+			"autoSelectEnvironment",
+			"configurations",
+			"entrypoint",
+			"environment",
+			"metafields",
+			"mode",
+			"password",
+			"private",
+			"url"
+		]
+	}
+}
