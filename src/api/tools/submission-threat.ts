@@ -34,7 +34,7 @@ export function registerSubmissionThreatTools(server: McpServer): void {
 	// --- tz_submission_extracted_configs ---
 	server.tool(
 		'tz_submission_extracted_configs',
-		'Malware configurations from the config extractors (C2 endpoints, keys, family settings). One item for each family and `configHash`. The same configuration on two artifacts is one item, and `artifacts` lists both. `c2s` gives each C2 entry as `{raw, host, port, url}`. An empty `items` list means that no known family was found. See `families` in tz_submission_get.',
+		'Malware configurations from the config extractors (C2 endpoints, keys, family settings). One item for each family and `configHash`. The same configuration on two artifacts is one item, and `artifacts` lists both. `c2s` gives each C2 entry as a string, and `c2Details` gives the same entries as `{raw, host, port, url}`. An empty `items` list means that no known family was found. See `families` in tz_submission_get.',
 		{
 			uuid: z.string().describe('Submission UUID'),
 			api_token: z
