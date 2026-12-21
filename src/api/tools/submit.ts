@@ -209,7 +209,6 @@ export function registerSubmitTools(server: McpServer, ctx: ToolContext): void {
 			try {
 				const { bytes, filename } = await loadFileForUpload(args, ctx);
 				const formData = new FormData();
-				formData.append('file', new Blob([bytes]), filename);
 				if (args.environment) formData.append('environment', args.environment);
 				if (args.metafields) formData.append('metafields', JSON.stringify(args.metafields));
 				if (args.private !== undefined) formData.append('private', String(args.private));
@@ -217,6 +216,7 @@ export function registerSubmitTools(server: McpServer, ctx: ToolContext): void {
 				if (args.password) formData.append('password', args.password);
 				if (args.configurations)
 					formData.append('configurations', JSON.stringify(args.configurations));
+				formData.append('file', new Blob([bytes]), filename);
 
 				const data = await apiRequest({
 					path: '/submissions/sandbox',
@@ -266,11 +266,11 @@ export function registerSubmitTools(server: McpServer, ctx: ToolContext): void {
 			try {
 				const { bytes, filename } = await loadFileForUpload(args, ctx);
 				const formData = new FormData();
-				formData.append('file', new Blob([bytes]), filename);
 				if (args.private !== undefined) formData.append('private', String(args.private));
 				if (args.entrypoint) formData.append('entrypoint', args.entrypoint);
 				if (args.password) formData.append('password', args.password);
 				if (args.metafields) formData.append('metafields', JSON.stringify(args.metafields));
+				formData.append('file', new Blob([bytes]), filename);
 
 				const data = await apiRequest({
 					path: '/submissions/static',
@@ -318,11 +318,11 @@ export function registerSubmitTools(server: McpServer, ctx: ToolContext): void {
 			try {
 				const { bytes, filename } = await loadFileForUpload(args, ctx);
 				const formData = new FormData();
-				formData.append('file', new Blob([bytes]), filename);
 				if (args.private !== undefined) formData.append('private', String(args.private));
 				if (args.entrypoint) formData.append('entrypoint', args.entrypoint);
 				if (args.password) formData.append('password', args.password);
 				if (args.metafields) formData.append('metafields', JSON.stringify(args.metafields));
+				formData.append('file', new Blob([bytes]), filename);
 
 				const data = await apiRequest({
 					path: '/submissions/cdr',

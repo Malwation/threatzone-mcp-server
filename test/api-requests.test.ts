@@ -355,6 +355,26 @@ for (const tool of ['tz_submit_static', 'tz_submit_cdr']) {
 	});
 }
 
+for (const tool of ['tz_submit_sandbox', 'tz_submit_static', 'tz_submit_cdr']) {
+	test(`${tool} sends every field before the file part`, async () => {
+		const client = await connectApiTools('http');
+		await callTool(client, tool, {
+			file_base64: Buffer.from('x').toString('base64'),
+			filename: 'x.bin',
+			private: true,
+			metafields: { timeout: 300 },
+			...(tool === 'tz_submit_sandbox' ? { environment: 'w11_x64' } : {}),
+		});
+		const names = [
+			...api.requests[0].body
+				.toString('utf-8')
+				.matchAll(/Content-Disposition: form-data; name="([^"]+)"/g),
+		].map((match) => match[1]);
+		assert.equal(names.at(-1), 'file');
+		assert.ok(names.includes('private') && names.includes('metafields'));
+	});
+}
+
 test('tz_submission_artifacts sends type and analysisStatus', async () => {
 	const client = await connectApiTools('http');
 	await callTool(client, 'tz_submission_artifacts', {
