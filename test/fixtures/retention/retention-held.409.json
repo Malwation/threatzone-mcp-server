@@ -1,0 +1,10 @@
+{
+	"status": 409,
+	"headers": {},
+	"body": {
+		"statusCode": 409,
+		"error": "Conflict",
+		"message": "The submission is under legal hold and cannot be deleted.",
+		"code": "RETENTION_HELD"
+	}
+}

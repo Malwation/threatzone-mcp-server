@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { McpToolError } from '../shared/errors.js';
+import { retentionHint } from './retention-hints.js';
 
 // Base for all Public API errors — preserves the machine-readable code
 // so LLM clients can branch on e.g. SUBMISSION_NOT_FOUND vs RATE_LIMIT_EXCEEDED.
@@ -49,6 +50,14 @@ export class ConflictError extends ApiError {
 	constructor(message: string, code: string, details?: unknown) {
 		super(message, code, 409, details);
 		this.name = 'ConflictError';
+	}
+}
+
+// HTTP 410 — RETENTION_EXPIRED
+export class GoneError extends ApiError {
+	constructor(message: string, code: string, details?: unknown) {
+		super(message, code, 410, details);
+		this.name = 'GoneError';
 	}
 }
 
@@ -117,7 +126,7 @@ export function apiErrorResult(err: unknown): CallToolResult {
 			err.details === undefined || err.details === null
 				? ''
 				: `\nDetails: ${JSON.stringify(err.details)}`;
-		const hint = quotaHint(err);
+		const hint = quotaHint(err) || retentionHint(err);
 		const hintLine = hint === '' ? '' : `\n${hint}`;
 		return {
 			content: [

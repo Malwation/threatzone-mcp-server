@@ -815,7 +815,7 @@
 	},
 	{
 		"name": "tz_submission_get",
-		"description": "Get the full submission detail by UUID: file metadata, hashes, `level` and `score`, `levelReasons` (codes that explain a weak level, for example a crashed sample), `families` (one object per family: `name`, `source`, `artifacts`, `rules`) with `family` and `configExtracted`, the attached reports (dynamic/static/cdr/url_analysis) with status and score, the indicator rollup and the MITRE techniques. `finalized` is true when the result is final; `lifecycle` is `queued`, `running`, `finalizing`, `done` or `failed`.",
+		"description": "Get the full submission detail by UUID: file metadata, hashes, `level` and `score`, `levelReasons` (codes that explain a weak level, for example a crashed sample), `families` (one object per family: `name`, `source`, `artifacts`, `rules`) with `family` and `configExtracted`, the attached reports (dynamic/static/cdr/url_analysis) with status and score, the indicator rollup and the MITRE techniques. `finalized` is true when the result is final; `lifecycle` is `queued`, `running`, `finalizing`, `done` or `failed`. `availability` lists the retention state of each data category (`category`, `state`: `available`, `expired`, `unresolved`, `not_produced` or `partial`, item counts, `expiresAt`, `expiredAt`, `expiryReason`): do not request details of an `expired` category. `availability` null or absent means that the state is not known, not that the data expired: request the data as usual.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
@@ -1945,7 +1945,7 @@
 	},
 	{
 		"name": "tz_submission_delete",
-		"description": "Delete a submission. The API cannot undo this. Only the owner or a workspace admin can do this.",
+		"description": "Delete a submission. The API cannot undo this. Only the owner or a workspace admin can do this. A submission under legal hold is not deleted (409 RETENTION_HELD).",
 		"inputSchema": {
 			"type": "object",
 			"properties": {

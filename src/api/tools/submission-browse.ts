@@ -77,7 +77,7 @@ export function registerSubmissionBrowseTools(server: McpServer): void {
 	// --- tz_submission_get ---
 	server.tool(
 		'tz_submission_get',
-		'Get the full submission detail by UUID: file metadata, hashes, `level` and `score`, `levelReasons` (codes that explain a weak level, for example a crashed sample), `families` (one object per family: `name`, `source`, `artifacts`, `rules`) with `family` and `configExtracted`, the attached reports (dynamic/static/cdr/url_analysis) with status and score, the indicator rollup and the MITRE techniques. `finalized` is true when the result is final; `lifecycle` is `queued`, `running`, `finalizing`, `done` or `failed`.',
+		'Get the full submission detail by UUID: file metadata, hashes, `level` and `score`, `levelReasons` (codes that explain a weak level, for example a crashed sample), `families` (one object per family: `name`, `source`, `artifacts`, `rules`) with `family` and `configExtracted`, the attached reports (dynamic/static/cdr/url_analysis) with status and score, the indicator rollup and the MITRE techniques. `finalized` is true when the result is final; `lifecycle` is `queued`, `running`, `finalizing`, `done` or `failed`. `availability` lists the retention state of each data category (`category`, `state`: `available`, `expired`, `unresolved`, `not_produced` or `partial`, item counts, `expiresAt`, `expiredAt`, `expiryReason`): do not request details of an `expired` category. `availability` null or absent means that the state is not known, not that the data expired: request the data as usual.',
 		{
 			uuid: z.string().describe('Submission UUID'),
 			api_token: z

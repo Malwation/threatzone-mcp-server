@@ -181,7 +181,7 @@ Use `tz_submissions_list` to scan a workspace's recent submissions with filters 
 |---|---|
 | `tz_submissions_list` | Paginated list with filters (level, family, configExtracted, scope, reportType, reportStatus, aiReportStatus (enum values of the API), environment, search, minScore, maxScore, type, sha256, filename (sent as `search`), tags, dates). Uses `page`/`limit`; returns the list envelope. |
 | `tz_submissions_metrics` | Count submissions that match the list filters (`total` and per-level counts) |
-| `tz_submission_get` | Get a single submission by UUID — level, families, hashes, per-module status, `finalized` |
+| `tz_submission_get` | Get a single submission by UUID — level, families, hashes, per-module status, `finalized`, retention `availability` |
 | `tz_submission_search_sha256` | Find submissions by exact SHA256 (across your workspace + public). Paginated with `page`/`limit` (default 20). |
 
 ### API: analysis reports
@@ -269,12 +269,29 @@ The arguments for a larger file depend on the transport (`MCP_TRANSPORT`):
 | `tz_submission_tag_add` | Add a user tag to a submission. |
 | `tz_submission_tag_remove` | Remove a user tag from a submission. |
 | `tz_submission_private_set` | Set the private flag of a submission. |
-| `tz_submission_delete` | Delete a submission. |
+| `tz_submission_delete` | Delete a submission. A submission under legal hold is not deleted. |
 | `tz_dynamic_session_extend` | Extend the running dynamic analysis. |
 | `tz_dynamic_session_stop` | Stop the running dynamic analysis. |
 | `tz_url_session_extend` | Extend the running interactive URL-analysis session. |
 
 These tools change data. MCP clients that read tool annotations ask the user before they call a tool with `destructiveHint: true`.
+
+### Expired and unavailable data
+
+A retention policy of the platform can remove report details and files after some time. The verdict and the score stay. Any `tz_*` tool can then return one of these errors. Each error ends with a `Hint:` line that tells the model if a retry helps.
+
+| Error | Meaning | Retry |
+|---|---|---|
+| `RETENTION_EXPIRED` (410) | The data expired. `Details` gives the category, the expiry time and the reason. | No |
+| `RETENTION_UNRESOLVED` (503) | The platform cannot tell now if the data is available. | One time, after the wait in the hint |
+| `RETENTION_NOT_PRODUCED` (404) | The analysis did not produce the data. | No |
+| `RETENTION_CONFLICT` (409) | The retention state changed during the request. | One time |
+| `RETENTION_HANDLER_BLOCKED` (409) | The platform is not ready to return the data. | No |
+| `RETENTION_HELD` (409) | The submission is under legal hold and was not deleted. | No |
+| `STORAGE_PRESSURE` (503) | The storage is almost full. The routes that start an analysis can raise it, and the analysis was not started. No route of Threat.Zone 3.11.0 sends it. | Only after the wait in the hint |
+| `STORAGE_UNAVAILABLE` (503) | The storage is temporarily unavailable: the sample store is busy, or stored report data cannot be read. A submit tool that returns it made no submission. | One time, after the wait in the hint |
+
+`tz_submission_get` returns `availability`, the state of each data category. `null` or no field means that the state is not known. It does not mean that the data expired.
 
 ### API: submit
 

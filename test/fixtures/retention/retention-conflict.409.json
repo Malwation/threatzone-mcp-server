@@ -1,0 +1,10 @@
+{
+	"status": 409,
+	"headers": {},
+	"body": {
+		"statusCode": 409,
+		"error": "Conflict",
+		"message": "The retention state changed during the request. Try again.",
+		"code": "RETENTION_CONFLICT"
+	}
+}

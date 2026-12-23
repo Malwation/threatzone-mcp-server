@@ -89,7 +89,7 @@ export function registerSubmissionActionTools(server: McpServer): void {
 	// --- tz_submission_delete ---
 	server.tool(
 		'tz_submission_delete',
-		'Delete a submission. The API cannot undo this. Only the owner or a workspace admin can do this.',
+		'Delete a submission. The API cannot undo this. Only the owner or a workspace admin can do this. A submission under legal hold is not deleted (409 RETENTION_HELD).',
 		{
 			uuid: z.string().describe('Submission UUID'),
 			api_token: apiToken,
