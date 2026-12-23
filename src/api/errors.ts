@@ -60,7 +60,7 @@ export class UnprocessableError extends ApiError {
 	}
 }
 
-// HTTP 429 — RATE_LIMIT_EXCEEDED, SUBMISSION_LIMIT_EXCEEDED
+// HTTP 429 — RATE_LIMIT_EXCEEDED, SUBMISSION_LIMIT_EXCEEDED, QUOTA_EXCEEDED, RATE_LIMITED
 export class RateLimitError extends ApiError {
 	constructor(message: string, code = 'RATE_LIMIT_EXCEEDED', details?: unknown) {
 		super(message, code, 429, details);
@@ -76,14 +76,53 @@ export class InternalApiError extends ApiError {
 	}
 }
 
+function detailField(details: unknown, key: string): unknown {
+	return typeof details === 'object' && details !== null
+		? (details as Record<string, unknown>)[key]
+		: undefined;
+}
+
+function quotaHint(err: ApiError): string {
+	const group = detailField(err.details, 'group');
+	const groupText = typeof group === 'string' ? `the ${group} group` : 'a request group';
+	const limit = detailField(err.details, 'limit');
+	const limitText = typeof limit === 'number' ? ` (limit ${limit})` : '';
+	const resetsAt = detailField(err.details, 'resetsAt');
+	const retryAfter = detailField(err.details, 'retryAfterSeconds');
+	switch (err.code) {
+		case 'QUOTA_EXCEEDED': {
+			const resetText =
+				typeof resetsAt === 'string'
+					? `It resets at ${resetsAt}.`
+					: 'It resets at the start of the next UTC month.';
+			return `Hint: The monthly limit of ${groupText}${limitText} is used up. ${resetText} Do not retry before then. Other groups can still work: call tz_quota.`;
+		}
+		case 'RATE_LIMITED': {
+			const waitText =
+				typeof retryAfter === 'number'
+					? `Wait ${retryAfter} seconds, then retry.`
+					: 'Wait a short time, then retry.';
+			return `Hint: Too many requests of ${groupText} in one minute${limitText}. ${waitText} Poll less often.`;
+		}
+		case 'QUOTA_GROUP_NOT_IN_PLAN':
+			return `Hint: The plan does not include ${groupText}. Do not retry. Other groups can still work: call tz_quota.`;
+		default:
+			return '';
+	}
+}
+
 export function apiErrorResult(err: unknown): CallToolResult {
 	if (err instanceof ApiError) {
 		const detailsLine =
 			err.details === undefined || err.details === null
 				? ''
 				: `\nDetails: ${JSON.stringify(err.details)}`;
+		const hint = quotaHint(err);
+		const hintLine = hint === '' ? '' : `\n${hint}`;
 		return {
-			content: [{ type: 'text', text: `Error [${err.code}]: ${err.message}${detailsLine}` }],
+			content: [
+				{ type: 'text', text: `Error [${err.code}]: ${err.message}${detailsLine}${hintLine}` },
+			],
 			isError: true,
 		};
 	}
