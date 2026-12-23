@@ -155,12 +155,13 @@ The live view has no clipboard and no file path into or out of the sandbox VM: o
 ### API: account & config
 
 <use_case>
-Call these to discover what the workspace can do *before* picking a sandbox environment, network config, or metafield set. `tz_me` exposes plan quota and enabled modules; `tz_config_environments` lists the OS keys you can pass to `tz_submit_sandbox`.
+Call these to discover what the workspace can do *before* picking a sandbox environment, network config, or metafield set. `tz_me` exposes the plan and enabled modules; `tz_quota` exposes the monthly and per-minute usage of each request group; `tz_config_environments` lists the OS keys you can pass to `tz_submit_sandbox`.
 </use_case>
 
 | Tool | Description |
 |---|---|
-| `tz_me` | Account, workspace, plan limits, enabled modules |
+| `tz_me` | Account, workspace, plan limits, enabled modules. `apiRequestCount` and `apiLimit` are deprecated (sunset 2027-06-30): use `tz_quota` |
+| `tz_quota` | Usage and limits of each API request group: monthly limit, used, remaining, per-minute limit, reset time |
 | `tz_config_environments` | Available sandbox OS environments (Windows / Linux / macOS / Android) |
 | `tz_config_metafields` | All metafield options across all submission types |
 | `tz_config_metafields_sandbox` | Sandbox-specific metafield options |
