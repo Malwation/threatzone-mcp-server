@@ -1,0 +1,11 @@
+{
+	"status": 503,
+	"headers": { "retry-after": "30" },
+	"body": {
+		"statusCode": 503,
+		"error": "Service Unavailable",
+		"message": "The retention state of the requested data is being reconciled.",
+		"code": "RETENTION_UNRESOLVED",
+		"details": { "retryAfterSeconds": 30 }
+	}
+}

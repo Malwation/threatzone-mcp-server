@@ -1,0 +1,11 @@
+{
+	"status": 503,
+	"headers": { "retry-after": "5" },
+	"body": {
+		"statusCode": 503,
+		"error": "Service Unavailable",
+		"message": "Sample storage is busy. Retry the request.",
+		"code": "STORAGE_UNAVAILABLE",
+		"details": { "retryAfterSeconds": 5 }
+	}
+}

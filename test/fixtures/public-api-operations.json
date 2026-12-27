@@ -47,6 +47,10 @@
 		"query": {},
 		"body": []
 	},
+	"GET /quota": {
+		"query": {},
+		"body": []
+	},
 	"GET /submissions": {
 		"query": {
 			"aiReportStatus": ["in_progress", "completed", "failed", "stale"],
@@ -196,9 +200,9 @@
 			"field.status": null,
 			"field.target_path": null,
 			"field.value": null,
-			"first": null,
 			"fromTimestamp": null,
 			"operations": null,
+			"pageSize": null,
 			"parentPids": null,
 			"pids": null,
 			"processNameContains": null,

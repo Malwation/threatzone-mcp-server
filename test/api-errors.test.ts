@@ -83,3 +83,106 @@ test('an error without details prints one line', async () => {
 	});
 	assert.equal(resultText(result), 'Error [SUBMISSION_NOT_FOUND]: Submission not found');
 });
+
+test('QUOTA_EXCEEDED names the group and the reset time', async () => {
+	api.respondWith(() => ({
+		status: 429,
+		body: {
+			statusCode: 429,
+			message: 'The monthly limit of the create group is used up.',
+			code: 'QUOTA_EXCEEDED',
+			details: {
+				group: 'create',
+				limit: 500,
+				resetsAt: '2027-01-01T00:00:00.000Z',
+				retryAfterSeconds: 864000,
+			},
+		},
+	}));
+	const result = await callTool(await connectApiTools('http'), 'tz_me', {});
+	assert.equal(result.isError, true);
+	const text = resultText(result);
+	assert.match(text, /^Error \[QUOTA_EXCEEDED\]: The monthly limit of the create group/);
+	assert.match(text, /Hint: The monthly limit of the create group \(limit 500\) is used up\./);
+	assert.match(text, /It resets at 2027-01-01T00:00:00\.000Z\./);
+	assert.match(text, /Do not retry before then\./);
+});
+
+test('RATE_LIMITED names the group and the wait', async () => {
+	api.respondWith(() => ({
+		status: 429,
+		body: {
+			statusCode: 429,
+			message: 'Too many requests',
+			code: 'RATE_LIMITED',
+			details: { group: 'status', limit: 600, retryAfterSeconds: 12 },
+		},
+	}));
+	const result = await callTool(await connectApiTools('http'), 'tz_me', {});
+	assert.match(
+		resultText(result),
+		/Hint: Too many requests of the status group in one minute \(limit 600\)\. Wait 12 seconds, then retry\./,
+	);
+});
+
+test('QUOTA_GROUP_NOT_IN_PLAN names the group and says not to retry', async () => {
+	api.respondWith(() => ({
+		status: 403,
+		body: {
+			statusCode: 403,
+			message: 'The plan does not include the download group.',
+			code: 'QUOTA_GROUP_NOT_IN_PLAN',
+			details: { group: 'download' },
+		},
+	}));
+	const result = await callTool(await connectApiTools('http'), 'tz_me', {});
+	assert.match(resultText(result), /^Error \[QUOTA_GROUP_NOT_IN_PLAN\]:/);
+	assert.match(
+		resultText(result),
+		/Hint: The plan does not include the download group\. Do not retry\./,
+	);
+});
+
+test('a quota error without details still prints a hint', async () => {
+	api.respondWith(() => ({
+		status: 429,
+		body: { statusCode: 429, message: 'Month used up', code: 'QUOTA_EXCEEDED' },
+	}));
+	const result = await callTool(await connectApiTools('http'), 'tz_me', {});
+	assert.match(resultText(result), /Hint: The monthly limit of a request group is used up\./);
+});
+
+test('the heavy-route code has no quota hint', async () => {
+	api.respondWith(() => ({
+		status: 429,
+		body: {
+			statusCode: 429,
+			message: 'Heavy route limit',
+			code: 'RATE_LIMIT_EXCEEDED',
+			details: { limit: 'heavy_route', retryAfterSeconds: 5 },
+		},
+	}));
+	const result = await callTool(await connectApiTools('http'), 'tz_me', {});
+	assert.doesNotMatch(resultText(result), /Hint:/);
+});
+
+test('tz_quota calls GET /quota and returns the body', async () => {
+	const body = {
+		period: '2026-12',
+		resetsAt: '2027-01-01T00:00:00.000Z',
+		groups: [
+			{
+				group: 'create',
+				monthly: { limit: 500, used: 412, remaining: 88 },
+				perMinute: { limit: 30 },
+			},
+		],
+	};
+	api.respondWith(() => ({ status: 200, body }));
+	api.requests.length = 0;
+	const result = await callTool(await connectApiTools('http'), 'tz_quota', {});
+	assert.notEqual(result.isError, true);
+	assert.equal(api.requests[0].method, 'GET');
+	assert.equal(api.requests[0].path, '/quota');
+	assert.deepEqual(JSON.parse(resultText(result)), body);
+});

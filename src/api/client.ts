@@ -5,6 +5,7 @@ import {
 	BadRequestError,
 	ConflictError,
 	ForbiddenError,
+	GoneError,
 	InternalApiError,
 	NotFoundError,
 	RateLimitError,
@@ -83,6 +84,8 @@ function mapStatusToError(
 			return new NotFoundError(message, code, details);
 		case 409:
 			return new ConflictError(message, code, details);
+		case 410:
+			return new GoneError(message, code, details);
 		case 422:
 			return new UnprocessableError(message, code, details);
 		case 429:

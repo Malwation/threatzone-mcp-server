@@ -21,6 +21,11 @@
 | `VNC_SCREENSHOT_TIMEOUT` | `src/vnc/protocol/vnc-client.ts` | `5000` ms |
 | `VNC_DEFAULT_PORT` | `src/vnc/redis/token-resolver.ts` | `5901` |
 
+## Retention errors
+
+- `src/api/retention-hints.ts` adds one `Hint:` line to a retention or storage error. The hint tells the model if a retry helps. A `410 RETENTION_EXPIRED` is final: never add a retry for it.
+- `test/fixtures/retention/` is a verbatim copy of the platform contract fixtures. Copy the files again when the platform changes them.
+
 ## Public API contract
 
 The `tz_*` tools and `connect` call the ThreatZone public API (`https://app.threat.zone/public-api`).

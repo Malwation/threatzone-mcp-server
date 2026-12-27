@@ -48,6 +48,7 @@ const SUBMISSION_FILTERS = {
 
 const TOOL_CALLS: ReadonlyArray<{ tool: string; args: Record<string, unknown> }> = [
 	{ tool: 'tz_me', args: {} },
+	{ tool: 'tz_quota', args: {} },
 	{ tool: 'tz_config_metafields', args: {} },
 	{ tool: 'tz_config_metafields_sandbox', args: {} },
 	{ tool: 'tz_config_metafields_static', args: {} },

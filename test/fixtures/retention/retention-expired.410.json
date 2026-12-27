@@ -1,0 +1,15 @@
+{
+	"status": 410,
+	"headers": {},
+	"body": {
+		"statusCode": 410,
+		"error": "Gone",
+		"message": "The requested data expired under the retention policy.",
+		"code": "RETENTION_EXPIRED",
+		"details": {
+			"category": "dynamic_details",
+			"expiredAt": "2026-12-01T00:00:00.000Z",
+			"reason": "age"
+		}
+	}
+}

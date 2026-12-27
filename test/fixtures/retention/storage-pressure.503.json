@@ -1,0 +1,11 @@
+{
+	"status": 503,
+	"headers": { "retry-after": "60" },
+	"body": {
+		"statusCode": 503,
+		"error": "Service Unavailable",
+		"message": "Storage is almost full. The platform does not accept new analyses now. Try again later or contact your administrator.",
+		"code": "STORAGE_PRESSURE",
+		"details": { "retryAfterSeconds": 60 }
+	}
+}
