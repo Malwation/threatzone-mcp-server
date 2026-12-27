@@ -1541,7 +1541,7 @@
 	},
 	{
 		"name": "tz_network_summary",
-		"description": "Network counts of the dynamic analysis: `dnsCount`, `httpCount`, `tcpCount`, `udpCount`, `threatCount`, `exfilRequestCount` and `typedCredentialCount`. When `countsAvailable` is false, the sandbox has no network evidence, so a count of 0 does not mean \"no network activity\". `availability.state` gives the cause.",
+		"description": "Network counts of the dynamic analysis: `dnsCount`, `httpCount`, `tcpCount`, `udpCount`, `threatCount`, `exfilRequestCount` and `typedCredentialCount`. When `countsAvailable` is false, the sandbox has no network evidence, so a count of 0 does not mean \"no network activity\". `availability.state` gives the cause. `expiredCategories` names the network data that the retention policy removed, so a count of 0 for such a category is not a result.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {

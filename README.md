@@ -288,7 +288,7 @@ A retention policy of the platform can remove report details and files after som
 | `RETENTION_CONFLICT` (409) | The retention state changed during the request. | One time |
 | `RETENTION_HANDLER_BLOCKED` (409) | The platform is not ready to return the data. | No |
 | `RETENTION_HELD` (409) | The submission is under legal hold and was not deleted. | No |
-| `STORAGE_PRESSURE` (503) | The storage is almost full. The routes that start an analysis can raise it, and the analysis was not started. No route of Threat.Zone 3.11.0 sends it. | Only after the wait in the hint |
+| `STORAGE_PRESSURE` (503) | The storage is almost full. The routes that start an analysis can raise it, and the analysis was not started. On-premise, the ten routes that start an analysis send it while an administrator turned on the intake pause and a disk is at the critical level. | Only after the wait in the hint |
 | `STORAGE_UNAVAILABLE` (503) | The storage is temporarily unavailable: the sample store is busy, or stored report data cannot be read. A submit tool that returns it made no submission. | One time, after the wait in the hint |
 
 `tz_submission_get` returns `availability`, the state of each data category. `null` or no field means that the state is not known. It does not mean that the data expired.

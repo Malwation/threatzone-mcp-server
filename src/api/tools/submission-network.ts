@@ -10,7 +10,7 @@ export function registerSubmissionNetworkTools(server: McpServer): void {
 	// --- tz_network_summary ---
 	server.tool(
 		'tz_network_summary',
-		'Network counts of the dynamic analysis: `dnsCount`, `httpCount`, `tcpCount`, `udpCount`, `threatCount`, `exfilRequestCount` and `typedCredentialCount`. When `countsAvailable` is false, the sandbox has no network evidence, so a count of 0 does not mean "no network activity". `availability.state` gives the cause.',
+		'Network counts of the dynamic analysis: `dnsCount`, `httpCount`, `tcpCount`, `udpCount`, `threatCount`, `exfilRequestCount` and `typedCredentialCount`. When `countsAvailable` is false, the sandbox has no network evidence, so a count of 0 does not mean "no network activity". `availability.state` gives the cause. `expiredCategories` names the network data that the retention policy removed, so a count of 0 for such a category is not a result.',
 		{
 			uuid: z.string().describe('Submission UUID'),
 			api_token: z
